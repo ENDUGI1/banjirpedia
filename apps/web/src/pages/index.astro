@@ -1,0 +1,39 @@
+---
+import Base from "../layouts/Base.astro";
+import Header from "../components/Header.astro";
+import Map from "../components/Map.tsx";
+
+// Step 1: Samarinda hard-coded. Commit 2 replaces this with the city registry
+// and a dynamic [city] route — multi-city by architecture, not retrofit.
+const samarinda = {
+  name: "Samarinda",
+  center: [117.14, -0.5] as [number, number],
+  zoom: 11,
+  // Pan clamped to East Kalimantan (Kaltim).
+  maxBounds: [
+    [115.0, -2.9],
+    [119.3, 1.9],
+  ] as [[number, number], [number, number]],
+};
+---
+
+<Base title={`Banjirpedia · ${samarinda.name}`}>
+  <main class="app">
+    <Header cityName={samarinda.name} />
+    <Map
+      client:only="react"
+      center={samarinda.center}
+      zoom={samarinda.zoom}
+      maxBounds={samarinda.maxBounds}
+      label={samarinda.name}
+    />
+  </main>
+</Base>
+
+<style>
+  .app {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+  }
+</style>

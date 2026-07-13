@@ -1,0 +1,57 @@
+---
+interface Props {
+  cityName: string;
+}
+const { cityName } = Astro.props;
+---
+
+<header class="app-header">
+  <div class="brand">
+    <span class="mark mono">BANJIRPEDIA</span>
+    <span class="sep">·</span>
+    <span class="city mono">{cityName.toUpperCase()}</span>
+  </div>
+  <div class="header-right">
+    <slot name="badge" />
+  </div>
+</header>
+
+<style>
+  .app-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--header-h);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: linear-gradient(to bottom, var(--ink) 30%, transparent);
+    pointer-events: none;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .mark {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: var(--text);
+  }
+  .sep {
+    color: var(--line);
+  }
+  .city {
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    color: var(--silt);
+  }
+  .header-right {
+    pointer-events: auto;
+  }
+</style>

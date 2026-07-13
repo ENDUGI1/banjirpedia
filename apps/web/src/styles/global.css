@@ -1,0 +1,115 @@
+/*
+ * Design system "Muara" — palette drawn from the subject itself:
+ * the Mahakam at night, silt-heavy water, warning lamps.
+ */
+:root {
+  /* Palette */
+  --ink: #070d12; /* app + basemap background */
+  --panel: #0d1820; /* panels, cards, timeline track */
+  --line: #1c2b36; /* borders, dividers, grid */
+  --silt: #9c8a66; /* secondary text, map labels — the signature tone */
+  --water: #4aa8c0; /* water data: old flood points, hazard zones, rivers */
+  --siaga: #e8a33d; /* moderate rain, events 1–3 years old */
+  --awas: #e4572e; /* heavy rain, events < 12 months old */
+  --text: #e6edf0; /* primary text */
+
+  /* Derived / alpha variants */
+  --panel-glass: rgba(13, 24, 32, 0.86);
+  --line-soft: rgba(28, 43, 54, 0.6);
+  --text-dim: #8ea0aa;
+
+  /* Type */
+  --font-display: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  --font-body: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  /* Motion */
+  --t-fast: 150ms;
+  --t-base: 200ms;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Chrome */
+  --header-h: 44px;
+  --timeline-h: 84px;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden; /* the map owns the viewport */
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+a {
+  color: var(--water);
+  text-underline-offset: 2px;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* Visible keyboard focus everywhere — a11y baseline */
+:focus-visible {
+  outline: 2px solid var(--water);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Utility to hide content visually but keep it for screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

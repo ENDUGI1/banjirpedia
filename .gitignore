@@ -1,0 +1,31 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+.astro/
+.vercel/
+.output/
+
+# env
+.env
+.env.local
+.env.*.local
+
+# pipeline: raw data is large & re-fetchable; processed data IS committed
+pipeline/data/raw/
+pipeline/.venv/
+__pycache__/
+*.pyc
+
+# agent tooling / skills (guidance, not product)
+.agents/
+.claude/
+
+# os / editor
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
