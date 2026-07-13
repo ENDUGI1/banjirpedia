@@ -1,0 +1,11 @@
+# Banjirpedia data pipeline — Python 3.11+
+# Pinned loosely; `make pipeline` is reproducible against these majors.
+
+requests>=2.31
+# Events cleaning (01–02) needs only the stdlib + these light deps.
+# Geospatial hazard step (03) pulls in the heavy stack.
+shapely>=2.0
+# Step 03 only — kept here so `pip install -r` sets up the full pipeline once.
+numpy>=1.26
+rasterio>=1.3
+geopandas>=0.14
