@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   formatDateID,
   recencyOf,
@@ -13,15 +13,16 @@ export type { FloodEvent } from "../lib/events";
 interface Props {
   event: FloodEvent | null;
   cityName: string;
+  allEvents: FloodEvent[];
   onClose: () => void;
-  ready: boolean;
 }
 
-export default function DetailPanel({ event, cityName, onClose }: Props) {
+const FIRST_YEAR = 2020;
+
+export default function DetailPanel({ event, cityName, allEvents, onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const open = event !== null;
 
-  // Move focus into the panel on open; close on Escape.
   useEffect(() => {
     if (!open) return;
     closeRef.current?.focus();
@@ -31,6 +32,31 @@ export default function DetailPanel({ event, cityName, onClose }: Props) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  // Everything ever recorded for this kelurahan — the panel's "history".
+  const history = useMemo(() => {
+    if (!event) return [] as FloodEvent[];
+    return allEvents
+      .filter((e) => e.kelurahan === event.kelurahan)
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [event, allEvents]);
+
+  const stats = useMemo(() => {
+    const lastYear = new Date().getFullYear();
+    const years = Array.from({ length: lastYear - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
+    const perYear = years.map((y) => ({
+      year: y,
+      count: history.filter((e) => e.year === y).length,
+    }));
+    const depths = history.map((e) => e.depth_cm).filter((d): d is number => d != null);
+    return {
+      total: history.length,
+      perYear,
+      maxPerYear: Math.max(1, ...perYear.map((p) => p.count)),
+      deepest: depths.length ? Math.max(...depths) : null,
+      latest: history[0]?.date ?? null,
+    };
+  }, [history]);
 
   const recency = event ? recencyOf(event.ym) : "lama";
 
@@ -52,12 +78,7 @@ export default function DetailPanel({ event, cityName, onClose }: Props) {
                 Kec. {event.kecamatan} · {cityName}
               </p>
             </div>
-            <button
-              ref={closeRef}
-              className="dp-close"
-              onClick={onClose}
-              aria-label="Tutup panel detail"
-            >
+            <button ref={closeRef} className="dp-close" onClick={onClose} aria-label="Tutup panel detail">
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" />
               </svg>
@@ -87,6 +108,45 @@ export default function DetailPanel({ event, cityName, onClose }: Props) {
           </dl>
 
           {event.note && <p className="dp-note">{event.note}</p>}
+
+          {/* Kelurahan history — the story behind this one point. */}
+          <section className="dp-history" aria-label={`Riwayat banjir ${event.kelurahan}`}>
+            <h3 className="dp-h3 mono">RIWAYAT KELURAHAN</h3>
+            <div className="dp-stats">
+              <div>
+                <span className="dp-stat-num mono">{stats.total}</span>
+                <span className="dp-stat-lbl">kejadian tercatat</span>
+              </div>
+              <div>
+                <span className="dp-stat-num mono">
+                  {stats.deepest != null ? `${stats.deepest}` : "–"}
+                  {stats.deepest != null && <span className="dp-unit"> cm</span>}
+                </span>
+                <span className="dp-stat-lbl">terdalam</span>
+              </div>
+              <div>
+                <span className="dp-stat-num mono">
+                  {stats.latest ? stats.latest.slice(0, 4) : "–"}
+                </span>
+                <span className="dp-stat-lbl">terakhir</span>
+              </div>
+            </div>
+
+            <div className="dp-spark" role="img" aria-label={`Kejadian per tahun di ${event.kelurahan}`}>
+              {stats.perYear.map((p) => (
+                <div key={p.year} className="dp-spark-col">
+                  <div className="dp-spark-bar-wrap">
+                    <div
+                      className={`dp-spark-bar${p.year === event.year ? " current" : ""}`}
+                      style={{ height: `${(p.count / stats.maxPerYear) * 100}%` }}
+                      title={`${p.year}: ${p.count} kejadian`}
+                    />
+                  </div>
+                  <span className="dp-spark-year mono">{`'${String(p.year).slice(2)}`}</span>
+                </div>
+              ))}
+            </div>
+          </section>
 
           <div className="dp-precision" role="note">
             <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="dp-info">

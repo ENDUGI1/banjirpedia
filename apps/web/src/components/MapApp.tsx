@@ -318,7 +318,12 @@ export default function MapApp({ city }: MapAppProps) {
         onToggleEvents={() => setShowEvents((v) => !v)}
         onToggleHazard={() => setShowHazard((v) => !v)}
       />
-      <DetailPanel event={selected} cityName={city.name} onClose={handleClose} ready={ready} />
+      <DetailPanel
+        event={selected}
+        cityName={city.name}
+        allEvents={events ?? []}
+        onClose={handleClose}
+      />
       {histogram.length > 0 && (
         <Timeline
           bins={histogram}
