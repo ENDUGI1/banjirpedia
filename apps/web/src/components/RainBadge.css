@@ -1,0 +1,43 @@
+.rain-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  background: var(--panel-glass);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.rain-badge.loading {
+  width: 92px;
+  opacity: 0.5;
+  background: var(--panel);
+}
+
+.rb-icon {
+  color: var(--badge, var(--silt));
+  flex-shrink: 0;
+}
+.rb-label {
+  color: var(--text);
+}
+.rb-temp {
+  color: var(--text-dim);
+  padding-left: 2px;
+  border-left: 1px solid var(--line);
+  padding-left: 7px;
+  margin-left: 1px;
+}
+
+@media (max-width: 480px) {
+  /* On small screens keep just the icon + intensity, drop the temp to save room. */
+  .rb-temp {
+    display: none;
+  }
+}

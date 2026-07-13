@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import Header from "../components/Header.astro";
 import MapApp from "../components/MapApp.tsx";
+import RainBadge from "../components/RainBadge.tsx";
 import ComingSoon from "../components/ComingSoon.astro";
 import { listCities, getCity, riskProfileOf } from "../lib/cities";
 
@@ -18,7 +19,11 @@ const profile = riskProfileOf(city);
 
 <Base title={`Banjirpedia · ${city.name}`} description={profile.tagline}>
   <main class="app">
-    <Header currentCityId={city.id} />
+    <Header currentCityId={city.id}>
+      {city.status === "live" && (
+        <RainBadge slot="badge" client:only="react" cityId={city.id} />
+      )}
+    </Header>
     {
       city.status === "live" ? (
         <MapApp client:only="react" city={city} />

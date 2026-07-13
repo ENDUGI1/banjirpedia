@@ -1,17 +1,41 @@
 import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
-import vercel from "@astrojs/vercel";
 
-// Static-first: pages are prerendered, the only runtime surface is the
-// BMKG weather proxy (an on-demand serverless route). See functions in src/pages/api.
+// Dev-only: run the standalone Vercel Edge function (api/weather.js) inside the
+// Astro dev server so /api/weather returns live data locally, using the exact
+// same handler that ships to production. No SSR adapter, no logic duplication.
+function bmkgDevProxy() {
+  return {
+    name: "bmkg-dev-proxy",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/api/weather", async (req, res) => {
+        try {
+          const mod = await import("./api/weather.js");
+          const request = new Request(`http://localhost${req.originalUrl}`);
+          const response = await mod.default(request);
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(await response.text());
+        } catch (err) {
+          res.statusCode = 500;
+          res.end(JSON.stringify({ error: String(err) }));
+        }
+      });
+    },
+  };
+}
+
+// Fully static. The one runtime surface — the BMKG weather proxy — lives as a
+// standalone Vercel Edge function in apps/web/api/, so no SSR adapter is needed.
 export default defineConfig({
   output: "static",
-  adapter: vercel(),
   integrations: [react()],
   build: {
     inlineStylesheets: "auto",
   },
   vite: {
+    plugins: [bmkgDevProxy()],
     build: {
       // MapLibre is large; keep it in its own chunk so the shell paints fast.
       chunkSizeWarningLimit: 900,

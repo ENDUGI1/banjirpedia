@@ -22,9 +22,9 @@ export const samarinda: CityConfig = {
     hazard: "samarinda/hazard.geojson",
   },
 
-  // BMKG kode wilayah tingkat kecamatan/kelurahan is set per-request in the
-  // weather proxy; this is the kota-level code used as the default fallback.
-  bmkgAdmCode: "64.72",
+  // BMKG adm4 (kelurahan) code — Samarinda Ulu / Teluk Lerong Ilir, central and
+  // near the Karang Mumus, so the badge reflects rain over the city core.
+  bmkgAdmCode: "64.72.03.1001",
 
   dataSources: [
     {

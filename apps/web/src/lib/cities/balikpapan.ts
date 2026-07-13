@@ -25,7 +25,7 @@ export const balikpapan: CityConfig = {
 
   layers: {},
 
-  bmkgAdmCode: "64.71",
+  bmkgAdmCode: "64.71.01.1001",
 
   dataSources: [
     {

@@ -12,6 +12,7 @@ import {
   RECENCY,
   type FloodEvent,
 } from "../lib/events";
+import { getWeather, INTENSITY_META, WEATHER_REFRESH_MS } from "../lib/weather";
 
 export interface MapAppProps {
   city: CityConfig;
@@ -48,6 +49,7 @@ export default function MapApp({ city }: MapAppProps) {
   const [geojson, setGeojson] = useState<EventsFC | null>(null);
   const [showEvents, setShowEvents] = useState(true);
   const [showHazard, setShowHazard] = useState(true);
+  const [rainTint, setRainTint] = useState("transparent");
 
   const eventsUrl = city.layers.events ? `/data/${city.layers.events}` : null;
   const hazardUrl = city.layers.hazard ? `/data/${city.layers.hazard}` : null;
@@ -275,10 +277,29 @@ export default function MapApp({ city }: MapAppProps) {
     ]);
   }, []);
 
+  // Current-rain map tint — a subtle wash that deepens with intensity.
+  useEffect(() => {
+    let alive = true;
+    const controller = new AbortController();
+    const load = () => {
+      getWeather(city.id, controller.signal)
+        .then((w) => alive && setRainTint(INTENSITY_META[w.intensity].tint))
+        .catch(() => {});
+    };
+    load();
+    const id = window.setInterval(load, WEATHER_REFRESH_MS);
+    return () => {
+      alive = false;
+      controller.abort();
+      window.clearInterval(id);
+    };
+  }, [city.id]);
+
   const handleClose = useCallback(() => setSelected(null), []);
 
   return (
     <div className="map-root">
+      <div className="map-tint" style={{ background: rainTint }} aria-hidden="true" />
       <div
         ref={containerRef}
         className="map-canvas"
