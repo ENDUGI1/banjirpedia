@@ -59,7 +59,7 @@ export default function DetailPanel({ event, cityName, onClose }: Props) {
               aria-label="Tutup panel detail"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" />
+                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" />
               </svg>
             </button>
           </div>
@@ -90,8 +90,8 @@ export default function DetailPanel({ event, cityName, onClose }: Props) {
 
           <div className="dp-precision" role="note">
             <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="dp-info">
-              <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.3" />
-              <path d="M8 7v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M8 7v4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
               <circle cx="8" cy="4.6" r="0.9" fill="currentColor" />
             </svg>
             <span>
