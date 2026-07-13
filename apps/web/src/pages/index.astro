@@ -1,39 +1,19 @@
 ---
-import Base from "../layouts/Base.astro";
-import Header from "../components/Header.astro";
-import Map from "../components/Map.tsx";
-
-// Step 1: Samarinda hard-coded. Commit 2 replaces this with the city registry
-// and a dynamic [city] route — multi-city by architecture, not retrofit.
-const samarinda = {
-  name: "Samarinda",
-  center: [117.14, -0.5] as [number, number],
-  zoom: 11,
-  // Pan clamped to East Kalimantan (Kaltim).
-  maxBounds: [
-    [115.0, -2.9],
-    [119.3, 1.9],
-  ] as [[number, number], [number, number]],
-};
+// The canonical entry is the default city. Kept as a static meta-refresh so it
+// works on a pure static host without a redirect rule.
+const target = "/samarinda";
 ---
 
-<Base title={`Banjirpedia · ${samarinda.name}`}>
-  <main class="app">
-    <Header cityName={samarinda.name} />
-    <Map
-      client:only="react"
-      center={samarinda.center}
-      zoom={samarinda.zoom}
-      maxBounds={samarinda.maxBounds}
-      label={samarinda.name}
-    />
-  </main>
-</Base>
-
-<style>
-  .app {
-    position: fixed;
-    inset: 0;
-    overflow: hidden;
-  }
-</style>
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content={`0; url=${target}`} />
+    <link rel="canonical" href={target} />
+    <title>Banjirpedia</title>
+    <script is:inline>window.location.replace("/samarinda");</script>
+  </head>
+  <body>
+    <a href={target}>Buka peta Samarinda</a>
+  </body>
+</html>

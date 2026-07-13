@@ -1,0 +1,141 @@
+---
+import type { CityConfig } from "../lib/cities";
+import { riskProfileOf, RISK_PROFILES } from "../lib/cities";
+
+interface Props {
+  city: CityConfig;
+}
+const { city } = Astro.props;
+const profile = riskProfileOf(city);
+const samarindaProfile = RISK_PROFILES.riverine_inundation;
+---
+
+<section class="coming" aria-labelledby="cs-title">
+  <div class="panel">
+    <p class="kicker mono">FASE 2</p>
+    <h1 id="cs-title">{city.name} sedang disiapkan</h1>
+    <p class="lead">
+      Arsitektur peta ini multi-kota sejak awal, jadi {city.name} sudah punya tempatnya
+      di registry. Datanya yang belum — dan profil risikonya berbeda.
+    </p>
+
+    <div class="contrast">
+      <div class="col">
+        <p class="label mono">SAMARINDA</p>
+        <p class="profile">{samarindaProfile.label}</p>
+        <p class="note">{samarindaProfile.tagline}.</p>
+      </div>
+      <div class="col accent">
+        <p class="label mono">{city.name.toUpperCase()}</p>
+        <p class="profile">{profile.label}</p>
+        <p class="note">{profile.tagline}.</p>
+      </div>
+    </div>
+
+    <p class="foot">
+      Itu sebabnya legend dan istilah di peta {city.name} nanti tidak sama dengan Samarinda:
+      bukan soal luapan sungai, tapi air yang datang cepat di lereng.
+    </p>
+
+    <a class="back mono" href="/samarinda">← Lihat Samarinda dulu</a>
+  </div>
+</section>
+
+<style>
+  .coming {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: calc(var(--header-h) + 16px) 16px 24px;
+    background:
+      radial-gradient(120% 80% at 50% -10%, rgba(74, 168, 192, 0.06), transparent 60%),
+      var(--ink);
+    overflow-y: auto;
+  }
+  .panel {
+    max-width: 560px;
+    width: 100%;
+  }
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    color: var(--silt);
+    margin: 0 0 10px;
+  }
+  h1 {
+    font-size: clamp(26px, 6vw, 40px);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin: 0 0 12px;
+  }
+  .lead {
+    color: var(--text-dim);
+    font-size: 15px;
+    margin: 0 0 24px;
+    max-width: 48ch;
+  }
+  .contrast {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .col {
+    background: var(--panel);
+    padding: 16px;
+  }
+  .col.accent {
+    background: color-mix(in srgb, var(--panel) 84%, var(--siaga));
+  }
+  .label {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    color: var(--silt);
+    margin: 0 0 8px;
+  }
+  .profile {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 17px;
+    margin: 0 0 6px;
+  }
+  .note {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 0;
+  }
+  .foot {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin: 0 0 24px;
+    max-width: 52ch;
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    color: var(--text);
+    text-decoration: none;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    transition: border-color var(--t-fast) var(--ease);
+  }
+  .back:hover {
+    border-color: var(--water);
+  }
+
+  @media (max-width: 480px) {
+    .contrast {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,44 @@
+---
+import Base from "../layouts/Base.astro";
+import Header from "../components/Header.astro";
+import Map from "../components/Map.tsx";
+import ComingSoon from "../components/ComingSoon.astro";
+import { listCities, getCity, riskProfileOf } from "../lib/cities";
+
+export function getStaticPaths() {
+  return listCities().map((city) => ({ params: { city: city.id } }));
+}
+
+const { city: cityId } = Astro.params;
+const city = getCity(cityId!);
+if (!city) return Astro.redirect("/samarinda");
+
+const profile = riskProfileOf(city);
+---
+
+<Base title={`Banjirpedia · ${city.name}`} description={profile.tagline}>
+  <main class="app">
+    <Header currentCityId={city.id} />
+    {
+      city.status === "live" ? (
+        <Map
+          client:only="react"
+          center={city.center}
+          zoom={city.zoom}
+          maxBounds={city.maxBounds}
+          label={city.name}
+        />
+      ) : (
+        <ComingSoon city={city} />
+      )
+    }
+  </main>
+</Base>
+
+<style>
+  .app {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+  }
+</style>
