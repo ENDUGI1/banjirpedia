@@ -90,6 +90,27 @@ button {
   border-radius: 2px;
 }
 
+/* Skip link — first focusable, hidden until focused */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 14px;
+  background: var(--panel);
+  border: 1px solid var(--water);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-decoration: none;
+  transform: translateY(-160%);
+  transition: transform var(--t-fast) var(--ease);
+}
+.skip-link:focus {
+  transform: translateY(0);
+}
+
 /* Utility to hide content visually but keep it for screen readers */
 .sr-only {
   position: absolute;

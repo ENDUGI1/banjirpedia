@@ -18,7 +18,8 @@ const profile = riskProfileOf(city);
 ---
 
 <Base title={`Banjirpedia · ${city.name}`} description={profile.tagline}>
-  <main class="app">
+  <a href="#konten" class="skip-link">Lompat ke konten</a>
+  <main class="app" id="konten" tabindex="-1">
     <Header currentCityId={city.id}>
       {city.status === "live" && (
         <RainBadge slot="badge" client:only="react" cityId={city.id} />
