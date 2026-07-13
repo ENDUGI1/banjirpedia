@@ -30,6 +30,7 @@ const FALLBACK_STYLE: maplibregl.StyleSpecification = {
 const LOAD_TIMEOUT_MS = 5000;
 const EVENTS_SRC = "events";
 const EVENTS_LAYER = "events-circles";
+const SELECTED_LAYER = "events-selected";
 const HAZARD_SRC = "hazard";
 const HAZARD_FILL = "hazard-fill";
 const HAZARD_LINE = "hazard-line";
@@ -169,6 +170,20 @@ export default function MapApp({ city }: MapAppProps) {
       },
     });
 
+    // Ring drawn around the currently-selected point (filter set by an effect).
+    map.addLayer({
+      id: SELECTED_LAYER,
+      type: "circle",
+      source: EVENTS_SRC,
+      filter: ["==", ["get", "id"], "__none__"],
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 11, 14, 19],
+        "circle-color": "rgba(230,237,240,0.08)",
+        "circle-stroke-color": "#e6edf0",
+        "circle-stroke-width": 2,
+      },
+    });
+
     map.on("mouseenter", EVENTS_LAYER, () => (map.getCanvas().style.cursor = "pointer"));
     map.on("mouseleave", EVENTS_LAYER, () => (map.getCanvas().style.cursor = ""));
     map.on("click", EVENTS_LAYER, (e) => {
@@ -266,6 +281,21 @@ export default function MapApp({ city }: MapAppProps) {
     map.setLayoutProperty(HAZARD_LINE, "visibility", v);
   }, [showHazard, ready]);
 
+  // Ring the selected point on the map so the panel and the dot are linked.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.getLayer(SELECTED_LAYER)) return;
+    map.setFilter(SELECTED_LAYER, ["==", ["get", "id"], selected?.id ?? "__none__"]);
+  }, [selected, ready]);
+
+  const resetView = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const opts = { center: city.center, zoom: city.zoom };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) map.jumpTo(opts);
+    else map.easeTo({ ...opts, duration: 500 });
+  }, [city.center, city.zoom]);
+
   // Timeline drives the visible period via setFilter — no React re-render per frame.
   const applyRange = useCallback((startYm: number, endYm: number) => {
     const map = mapRef.current;
@@ -306,6 +336,20 @@ export default function MapApp({ city }: MapAppProps) {
         role="region"
         aria-label={`Peta banjir ${city.name}`}
       />
+      {ready && (
+        <button className="map-reset" onClick={resetView} aria-label="Kembalikan tampilan peta">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M3.5 8a4.5 4.5 0 1 1 1.4 3.25"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <path d="M3.2 5v2.6h2.6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      )}
       {degraded && (
         <div className="map-degraded mono" role="status">
           Peta dasar tak termuat — mode ringan. Data banjir tetap tampil.

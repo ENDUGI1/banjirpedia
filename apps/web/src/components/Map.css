@@ -52,6 +52,28 @@
   color: var(--silt);
 }
 
+/* Reset-view button, stacked above the vendor zoom controls (bottom-right). */
+.map-reset {
+  position: absolute;
+  right: 12px;
+  bottom: 156px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  background: var(--panel-glass);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  backdrop-filter: blur(6px);
+  color: var(--silt);
+  transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.map-reset:hover {
+  color: var(--text);
+  border-color: var(--silt);
+}
+
 .map-degraded {
   position: absolute;
   bottom: calc(var(--timeline-h) + 14px);
