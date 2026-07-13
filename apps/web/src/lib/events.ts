@@ -50,6 +50,36 @@ export const RECENCY_COLOR: Record<Recency, string> = {
   lama: RECENCY.oldColor,
 };
 
+export interface MonthBin {
+  ym: number;
+  year: number;
+  month: number; // 1-12
+  count: number;
+}
+
+/** One bin per month from minYm..maxYm inclusive, counts filled from events. */
+export function buildHistogram(events: FloodEvent[], minYm: number, maxYm: number): MonthBin[] {
+  const counts = new Map<number, number>();
+  for (const e of events) counts.set(e.ym, (counts.get(e.ym) ?? 0) + 1);
+  const bins: MonthBin[] = [];
+  for (let ym = minYm; ym <= maxYm; ym++) {
+    bins.push({ ym, year: Math.floor(ym / 12), month: (ym % 12) + 1, count: counts.get(ym) ?? 0 });
+  }
+  return bins;
+}
+
+/** "Jan 2020" — short month-year label from a ym index. */
+export function labelYm(ym: number): string {
+  const year = Math.floor(ym / 12);
+  const month = ym % 12;
+  return `${ID_MONTHS_SHORT[month]} ${year}`;
+}
+
+const ID_MONTHS_SHORT = [
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+
 const ID_MONTHS = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",

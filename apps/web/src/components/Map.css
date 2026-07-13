@@ -26,6 +26,12 @@
   filter: invert(0.85) sepia(0.1);
 }
 
+/* Lift the vendor controls above the full-width timeline band. */
+.map-root .maplibregl-ctrl-bottom-right,
+.map-root .maplibregl-ctrl-bottom-left {
+  bottom: 108px;
+}
+
 .map-root .maplibregl-ctrl-attrib {
   background: var(--panel-glass);
   color: var(--text-dim);

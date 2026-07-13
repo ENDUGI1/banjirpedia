@@ -1,0 +1,129 @@
+.timeline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 8px 16px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--ink) 62%, transparent);
+  /* Keep the map's bottom-right controls clear of the timeline band. */
+  pointer-events: none;
+}
+.timeline > * {
+  pointer-events: auto;
+}
+
+.tl-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+.tl-label {
+  letter-spacing: 0.18em;
+  color: var(--silt);
+}
+.tl-readout {
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+.tl-count {
+  color: var(--text-dim);
+}
+
+.tl-track {
+  position: relative;
+  height: 52px;
+  /* room below for year labels */
+  margin-bottom: 14px;
+  touch-action: none;
+}
+
+.tl-hist {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tl-bars-base rect {
+  fill: var(--line);
+}
+.tl-bars-active rect {
+  fill: var(--water);
+  opacity: 0.9;
+}
+
+.tl-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(74, 168, 192, 0.08);
+  border-left: 1px solid rgba(74, 168, 192, 0.4);
+  border-right: 1px solid rgba(74, 168, 192, 0.4);
+  pointer-events: none;
+}
+
+.tl-year {
+  position: absolute;
+  bottom: -14px;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--silt);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.tl-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 44px; /* ≥44px touch target (extends above/below the visual track) */
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+/* The visible handle: a vertical bar with a grip cap. */
+.tl-thumb::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--text);
+  border-radius: 2px;
+}
+.tl-thumb::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  background: var(--text);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  transition: background var(--t-fast) var(--ease);
+}
+.tl-thumb:hover::after,
+.tl-thumb:focus-visible::after {
+  background: var(--water);
+}
+
+@media (max-width: 720px) {
+  .timeline {
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  }
+  /* Leave room so the bottom sheet doesn't collide when both are open. */
+  .tl-track {
+    height: 44px;
+  }
+}
