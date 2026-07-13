@@ -6,7 +6,9 @@ An interactive map that answers the three questions a Samarinda resident asks wh
 
 > Portfolio project by **Fauzan** (ENDUGI1) · [drezantara.com](https://drezantara.com)
 
-<!-- Screenshots: add docs/hero.png (dark map + timeline) and docs/panel.png here -->
+![Banjirpedia](apps/web/public/og.png)
+
+<!-- Optional: add docs/hero.png (live map screenshot) and docs/panel.png (detail panel) for richer visuals -->
 
 ---
 

@@ -7,10 +7,12 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "assets": "node scripts/make-assets.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^4.2.0",
+    "@astrojs/sitemap": "^3.7.3",
     "@fontsource-variable/archivo": "^5.1.0",
     "@fontsource-variable/inter": "^5.1.0",
     "@fontsource/ibm-plex-mono": "^5.1.0",
@@ -23,6 +25,7 @@
     "@astrojs/check": "^0.9.9",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "sharp": "^0.35.3",
     "typescript": "^5.7.0"
   }
 }

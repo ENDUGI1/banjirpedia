@@ -1,0 +1,14 @@
+{
+  "name": "Banjirpedia",
+  "short_name": "Banjirpedia",
+  "description": "Peta banjir Samarinda: historis, zona rawan, dan hujan saat ini.",
+  "lang": "id",
+  "start_url": "/samarinda",
+  "display": "standalone",
+  "background_color": "#070d12",
+  "theme_color": "#070d12",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

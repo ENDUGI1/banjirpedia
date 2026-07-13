@@ -1,5 +1,6 @@
 import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
+import sitemap from "@astrojs/sitemap";
 
 // Dev-only: run the standalone Vercel Edge function (api/weather.js) inside the
 // Astro dev server so /api/weather returns live data locally, using the exact
@@ -29,8 +30,10 @@ function bmkgDevProxy() {
 // Fully static. The one runtime surface — the BMKG weather proxy — lives as a
 // standalone Vercel Edge function in apps/web/api/, so no SSR adapter is needed.
 export default defineConfig({
+  // Update to the production domain after deploying; used for canonical + OG URLs.
+  site: "https://banjirpedia.vercel.app",
   output: "static",
-  integrations: [react()],
+  integrations: [react(), sitemap()],
   build: {
     inlineStylesheets: "auto",
   },
