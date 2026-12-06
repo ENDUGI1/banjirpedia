@@ -1,11 +1,12 @@
-/** Shared model + helpers for the flood events layer. */
+/** Flood-event domain: the record shape, recency classification, histogram. */
+import { PALETTE } from "./theme";
 
 export interface FloodEvent {
   id: string;
   date: string; // ISO yyyy-mm-dd
   year: number;
-  month: number;
-  ym: number; // year*12 + (month-1)
+  month: number; // 1-12
+  ym: number; // year*12 + (month-1), the pipeline's monotonic month index
   kelurahan: string;
   kecamatan: string;
   depth_cm: number | null;
@@ -17,77 +18,110 @@ export interface FloodEvent {
 
 export type Recency = "awas" | "siaga" | "lama";
 
-/** Recency buckets + palette, single source of truth for map + legend. */
-export const RECENCY = {
-  awasMaxMonths: 12, // age <= 12 months
-  siagaMaxMonths: 36, // age <= 36 months
-  awasColor: "#e4572e",
-  siagaColor: "#e8a33d",
-  oldColor: "#4aa8c0",
-} as const;
+/** Age thresholds in months. ≤12 → awas, ≤36 → siaga, older → lama. */
+export const RECENCY_MONTHS = { awas: 12, siaga: 36 } as const;
 
-/** Current month as a monotonic index, matching the pipeline's `ym`. */
-export function monthIndexNow(d = new Date()): number {
-  return d.getFullYear() * 12 + d.getMonth();
+export const RECENCY_META: Record<Recency, { label: string; color: string }> = {
+  awas: { label: "12 bulan terakhir", color: PALETTE.awas },
+  siaga: { label: "1–3 tahun lalu", color: PALETTE.siaga },
+  lama: { label: "lebih dari 3 tahun", color: PALETTE.water },
+};
+
+export const RECENCY_ORDER: readonly Recency[] = ["awas", "siaga", "lama"];
+
+export function toMonthIndex(year: number, month1to12: number): number {
+  return year * 12 + (month1to12 - 1);
 }
 
-export function recencyOf(ym: number, now = monthIndexNow()): Recency {
-  const age = now - ym;
-  if (age <= RECENCY.awasMaxMonths) return "awas";
-  if (age <= RECENCY.siagaMaxMonths) return "siaga";
+export function monthIndexNow(now = new Date()): number {
+  return toMonthIndex(now.getFullYear(), now.getMonth() + 1);
+}
+
+export function recencyOf(ym: number, nowYm = monthIndexNow()): Recency {
+  const age = nowYm - ym;
+  if (age <= RECENCY_MONTHS.awas) return "awas";
+  if (age <= RECENCY_MONTHS.siaga) return "siaga";
   return "lama";
 }
 
-export const RECENCY_LABEL: Record<Recency, string> = {
-  awas: "12 bulan terakhir",
-  siaga: "1–3 tahun terakhir",
-  lama: "lebih dari 3 tahun lalu",
-};
-
-export const RECENCY_COLOR: Record<Recency, string> = {
-  awas: RECENCY.awasColor,
-  siaga: RECENCY.siagaColor,
-  lama: RECENCY.oldColor,
-};
-
 export interface MonthBin {
   ym: number;
-  year: number;
-  month: number; // 1-12
   count: number;
+  /** Recency of the bin itself, so bars can share the map's colour language. */
+  recency: Recency;
 }
 
-/** One bin per month from minYm..maxYm inclusive, counts filled from events. */
-export function buildHistogram(events: FloodEvent[], minYm: number, maxYm: number): MonthBin[] {
+/** One bin per month in [minYm, maxYm], counts filled from events. */
+export function buildHistogram(
+  events: readonly FloodEvent[],
+  minYm: number,
+  maxYm: number,
+  nowYm = monthIndexNow(),
+): MonthBin[] {
   const counts = new Map<number, number>();
   for (const e of events) counts.set(e.ym, (counts.get(e.ym) ?? 0) + 1);
   const bins: MonthBin[] = [];
   for (let ym = minYm; ym <= maxYm; ym++) {
-    bins.push({ ym, year: Math.floor(ym / 12), month: (ym % 12) + 1, count: counts.get(ym) ?? 0 });
+    bins.push({ ym, count: counts.get(ym) ?? 0, recency: recencyOf(ym, nowYm) });
   }
   return bins;
 }
 
-/** "Jan 2020" — short month-year label from a ym index. */
-export function labelYm(ym: number): string {
-  const year = Math.floor(ym / 12);
-  const month = ym % 12;
-  return `${ID_MONTHS_SHORT[month]} ${year}`;
+export interface KelurahanHistory {
+  events: FloodEvent[]; // newest first
+  perYear: { year: number; count: number }[];
+  deepestCm: number | null;
+  latest: FloodEvent | null;
 }
 
-const ID_MONTHS_SHORT = [
-  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
-  "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
-];
+/** Everything recorded for one kelurahan, summarised for the detail panel. */
+export function kelurahanHistory(
+  all: readonly FloodEvent[],
+  kelurahan: string,
+  fromYear: number,
+  toYear: number,
+): KelurahanHistory {
+  const events = all
+    .filter((e) => e.kelurahan === kelurahan)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const perYear = [];
+  for (let y = fromYear; y <= toYear; y++) {
+    perYear.push({ year: y, count: events.filter((e) => e.year === y).length });
+  }
+  const depths = events.map((e) => e.depth_cm).filter((d): d is number => d != null);
+  return {
+    events,
+    perYear,
+    deepestCm: depths.length ? Math.max(...depths) : null,
+    latest: events[0] ?? null,
+  };
+}
 
-const ID_MONTHS = [
-  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
-];
+export interface EventFeature {
+  type: "Feature";
+  geometry: { type: "Point"; coordinates: [number, number] };
+  properties: FloodEvent;
+}
 
-/** "15 Maret 2024" — Indonesian long date from an ISO string. */
-export function formatDateID(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  return `${d} ${ID_MONTHS[m - 1]} ${y}`;
+export interface EventCollection {
+  type: "FeatureCollection";
+  features: EventFeature[];
+}
+
+export interface EventSummary {
+  count: number;
+  kelurahan: number;
+  fromYear: number | null;
+  toYear: number | null;
+}
+
+export function summarizeEvents(events: readonly FloodEvent[]): EventSummary {
+  if (events.length === 0) return { count: 0, kelurahan: 0, fromYear: null, toYear: null };
+  const years = events.map((e) => e.year);
+  return {
+    count: events.length,
+    kelurahan: new Set(events.map((e) => e.kelurahan)).size,
+    fromYear: Math.min(...years),
+    toYear: Math.max(...years),
+  };
 }

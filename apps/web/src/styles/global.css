@@ -1,38 +1,47 @@
 /*
- * Design system "Muara" — palette drawn from the subject itself:
- * the Mahakam at night, silt-heavy water, warning lamps.
+ * Design system "Muara" v2 — a nautical chart, not a dashboard.
+ * Solid surfaces, hairline rules, square corners. No glass, no glow.
+ * Palette mirrored in src/lib/theme.ts for map paints.
  */
 :root {
-  /* Palette */
-  --ink: #070d12; /* app + basemap background */
-  --panel: #0d1820; /* panels, cards, timeline track */
-  --line: #1c2b36; /* borders, dividers, grid */
-  --silt: #9c8a66; /* secondary text, map labels — the signature tone */
-  --water: #4aa8c0; /* water data: old flood points, hazard zones, rivers */
-  --siaga: #e8a33d; /* moderate rain, events 1–3 years old */
-  --awas: #e4572e; /* heavy rain, events < 12 months old */
-  --text: #e6edf0; /* primary text */
-
-  /* Derived / alpha variants */
-  --panel-glass: rgba(13, 24, 32, 0.86);
-  --line-soft: rgba(28, 43, 54, 0.6);
+  --ink: #070d12;
+  --ink-raised: #0a141b;
+  --panel: #0d1820;
+  --line: #1c2b36;
+  --line-strong: #2b3f4e;
+  --silt: #9c8a66;
+  --silt-dim: #6f6450;
+  --water: #4aa8c0;
+  --siaga: #e8a33d;
+  --awas: #e4572e;
+  --text: #e6edf0;
   --text-dim: #8ea0aa;
 
-  /* Type */
-  --font-display: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  --font-display: "Archivo Variable", "Archivo", "Arial Narrow", system-ui, sans-serif;
   --font-body: "Inter Variable", "Inter", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
 
-  /* Motion */
-  --t-fast: 150ms;
-  --t-base: 200ms;
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --header-h: 52px;
+  --gutter: 22px; /* chart margin around the map */
+  --band: 5px; /* graduated border thickness */
+  --timeline-h: 108px;
+  --inset: 14px; /* panel offset from the frame */
 
-  /* Chrome */
-  --header-h: 44px;
-  --timeline-h: 84px;
+  --t-fast: 140ms;
+  --t-base: 220ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   color-scheme: dark;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --header-h: 48px;
+    --gutter: 6px;
+    --band: 3px;
+    --timeline-h: 116px;
+    --inset: 8px;
+  }
 }
 
 *,
@@ -44,7 +53,6 @@
 html,
 body {
   margin: 0;
-  padding: 0;
   height: 100%;
 }
 
@@ -52,45 +60,99 @@ body {
   background: var(--ink);
   color: var(--text);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow: hidden; /* the map owns the viewport */
+  overflow: hidden;
 }
 
 h1,
 h2,
-h3 {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+h3,
+p {
   margin: 0;
-}
-
-.mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
 a {
   color: var(--water);
-  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 button {
-  font-family: inherit;
+  font: inherit;
+  color: inherit;
   cursor: pointer;
 }
 
-/* Visible keyboard focus everywhere — a11y baseline */
+/* --- Type roles --------------------------------------------------------- */
+
+.display {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 0.95;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small sentence-case label — the chart's "legend" voice. */
+.label {
+  font-size: 11.5px;
+  color: var(--silt);
+  letter-spacing: 0.01em;
+}
+
+/* --- Surfaces ----------------------------------------------------------- */
+
+/* A chart cartouche: solid sheet with a double hairline rule. */
+.sheet {
+  background: var(--ink-raised);
+  border: 1px solid var(--line-strong);
+  box-shadow:
+    inset 0 0 0 3px var(--ink-raised),
+    inset 0 0 0 4px var(--line),
+    0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.rule {
+  height: 1px;
+  background: var(--line);
+  border: 0;
+  margin: 0;
+}
+
+/* --- Controls ----------------------------------------------------------- */
+
+.btn-square {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--text-dim);
+  transition:
+    color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+.btn-square:hover {
+  color: var(--text);
+  border-color: var(--silt);
+}
+
 :focus-visible {
   outline: 2px solid var(--water);
   outline-offset: 2px;
-  border-radius: 2px;
 }
 
-/* Skip link — first focusable, hidden until focused */
 .skip-link {
   position: absolute;
   top: 8px;
@@ -99,7 +161,6 @@ button {
   padding: 8px 14px;
   background: var(--panel);
   border: 1px solid var(--water);
-  border-radius: 6px;
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 13px;
@@ -111,7 +172,6 @@ button {
   transform: translateY(0);
 }
 
-/* Utility to hide content visually but keep it for screen readers */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -131,6 +191,5 @@ button {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
   }
 }

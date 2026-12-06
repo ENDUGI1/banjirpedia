@@ -2,7 +2,6 @@
 import Base from "../layouts/Base.astro";
 import Header from "../components/Header.astro";
 import MapApp from "../components/MapApp.tsx";
-import RainBadge from "../components/RainBadge.tsx";
 import AboutPanel from "../components/AboutPanel.tsx";
 import ComingSoon from "../components/ComingSoon.astro";
 import { listCities, getCity, riskProfileOf } from "../lib/cities";
@@ -23,9 +22,6 @@ const profile = riskProfileOf(city);
   <main class="app" id="konten" tabindex="-1">
     <Header currentCityId={city.id}>
       <AboutPanel slot="badge" client:only="react" cityName={city.name} sources={city.dataSources} />
-      {city.status === "live" && (
-        <RainBadge slot="badge" client:only="react" cityId={city.id} />
-      )}
     </Header>
     {
       city.status === "live" ? (

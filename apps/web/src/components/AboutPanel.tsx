@@ -32,7 +32,7 @@ export default function AboutPanel({ cityName, sources }: Props) {
     <>
       <button
         ref={triggerRef}
-        className="about-btn mono"
+        className="about-btn"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -49,7 +49,7 @@ export default function AboutPanel({ cityName, sources }: Props) {
       {open && (
         <div className="about-scrim" onClick={close}>
           <div
-            className="about-modal"
+            className="about-modal sheet"
             role="dialog"
             aria-modal="true"
             aria-labelledby="about-title"
@@ -57,10 +57,10 @@ export default function AboutPanel({ cityName, sources }: Props) {
           >
             <div className="about-head">
               <div>
-                <p className="about-kicker mono">TENTANG</p>
-                <h2 id="about-title" className="about-title">Banjirpedia</h2>
+                <p className="label">Tentang proyek</p>
+                <h2 id="about-title" className="about-title display">Banjirpedia</h2>
               </div>
-              <button ref={closeRef} className="about-close" onClick={close} aria-label="Tutup">
+              <button ref={closeRef} className="about-close btn-square" onClick={close} aria-label="Tutup">
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" />
                 </svg>
@@ -74,7 +74,7 @@ export default function AboutPanel({ cityName, sources }: Props) {
             </p>
 
             <section className="about-sec">
-              <h3 className="about-h3 mono">SUMBER DATA</h3>
+              <h3 className="about-h3 label">Sumber data</h3>
               <ul className="about-sources">
                 {sources.map((s) => (
                   <li key={s.name}>
@@ -92,7 +92,7 @@ export default function AboutPanel({ cityName, sources }: Props) {
             </section>
 
             <section className="about-sec">
-              <h3 className="about-h3 mono">BATAS DATA</h3>
+              <h3 className="about-h3 label">Batas data</h3>
               <p className="about-note">
                 Titik banjir dipetakan ke <strong>centroid kelurahan</strong>, bukan koordinat GPS.
                 Zona rawan adalah <strong>estimasi heuristik</strong> (elevasi rendah + jarak sungai),
@@ -100,7 +100,7 @@ export default function AboutPanel({ cityName, sources }: Props) {
               </p>
             </section>
 
-            <p className="about-credit mono">
+            <p className="about-credit">
               Proyek portfolio oleh Fauzan ·{" "}
               <a href="https://drezantara.com" target="_blank" rel="noopener noreferrer">drezantara.com</a>
             </p>

@@ -2,7 +2,7 @@ import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
 
-// Dev-only: run the standalone Vercel Edge function (api/weather.js) inside the
+// Dev-only: run the standalone Vercel Edge function (api/weather.ts) inside the
 // Astro dev server so /api/weather returns live data locally, using the exact
 // same handler that ships to production. No SSR adapter, no logic duplication.
 function bmkgDevProxy() {
@@ -12,7 +12,8 @@ function bmkgDevProxy() {
     configureServer(server) {
       server.middlewares.use("/api/weather", async (req, res) => {
         try {
-          const mod = await import("./api/weather.js");
+          // ssrLoadModule transpiles the TypeScript function and its imports.
+          const mod = await server.ssrLoadModule("/api/weather.ts");
           const request = new Request(`http://localhost${req.originalUrl}`);
           const response = await mod.default(request);
           res.statusCode = response.status;

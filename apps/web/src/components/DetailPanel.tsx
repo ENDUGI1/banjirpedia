@@ -1,176 +1,139 @@
-import { useEffect, useMemo, useRef } from "react";
-import {
-  formatDateID,
-  recencyOf,
-  RECENCY_LABEL,
-  RECENCY_COLOR,
-  type FloodEvent,
-} from "../lib/events";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { kelurahanHistory, recencyOf, RECENCY_META, type FloodEvent } from "../lib/events";
+import { formatDateID } from "../lib/format";
 import "./DetailPanel.css";
 
-export type { FloodEvent } from "../lib/events";
-
 interface Props {
-  event: FloodEvent | null;
-  cityName: string;
-  allEvents: FloodEvent[];
+  event: FloodEvent;
+  allEvents: readonly FloodEvent[];
+  fromYear: number;
+  toYear: number;
   onClose: () => void;
+  onSelect: (id: string) => void;
 }
 
-const FIRST_YEAR = 2020;
+const RECENT_LIMIT = 5;
 
-export default function DetailPanel({ event, cityName, allEvents, onClose }: Props) {
+/** One flood record, then the kelurahan's whole history behind it. */
+export default function DetailPanel({ event, allEvents, fromYear, toYear, onClose, onSelect }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const open = event !== null;
+  const history = useMemo(
+    () => kelurahanHistory(allEvents, event.kelurahan, fromYear, toYear),
+    [allEvents, event.kelurahan, fromYear, toYear],
+  );
+  const recency = RECENCY_META[recencyOf(event.ym)];
+  const maxPerYear = Math.max(1, ...history.perYear.map((y) => y.count));
 
   useEffect(() => {
-    if (!open) return;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
+    closeRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  // Everything ever recorded for this kelurahan — the panel's "history".
-  const history = useMemo(() => {
-    if (!event) return [] as FloodEvent[];
-    return allEvents
-      .filter((e) => e.kelurahan === event.kelurahan)
-      .sort((a, b) => b.date.localeCompare(a.date));
-  }, [event, allEvents]);
-
-  const stats = useMemo(() => {
-    const lastYear = new Date().getFullYear();
-    const years = Array.from({ length: lastYear - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
-    const perYear = years.map((y) => ({
-      year: y,
-      count: history.filter((e) => e.year === y).length,
-    }));
-    const depths = history.map((e) => e.depth_cm).filter((d): d is number => d != null);
-    return {
-      total: history.length,
-      perYear,
-      maxPerYear: Math.max(1, ...perYear.map((p) => p.count)),
-      deepest: depths.length ? Math.max(...depths) : null,
-      latest: history[0]?.date ?? null,
-    };
-  }, [history]);
-
-  const recency = event ? recencyOf(event.ym) : "lama";
+  }, [event.id, onClose]);
 
   return (
-    <aside
-      className={`detail-panel${open ? " open" : ""}`}
-      role="dialog"
-      aria-modal="false"
-      aria-hidden={!open}
-      aria-label={event ? `Detail kejadian banjir ${event.kelurahan}` : undefined}
-    >
-      {event && (
-        <div className="dp-inner">
-          <div className="dp-head">
-            <div>
-              <p className="dp-kicker mono">KEJADIAN BANJIR</p>
-              <h2 className="dp-title">{event.kelurahan}</h2>
-              <p className="dp-sub mono">
-                Kec. {event.kecamatan} · {cityName}
-              </p>
-            </div>
-            <button ref={closeRef} className="dp-close" onClick={onClose} aria-label="Tutup panel detail">
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" />
-              </svg>
-            </button>
-          </div>
-
-          <div className="dp-recency">
-            <span className="dp-dot" style={{ background: RECENCY_COLOR[recency] }} aria-hidden="true" />
-            <span className="mono">{RECENCY_LABEL[recency]}</span>
-          </div>
-
-          <dl className="dp-grid">
-            <div className="dp-cell">
-              <dt className="mono">Tanggal</dt>
-              <dd>{formatDateID(event.date)}</dd>
-            </div>
-            <div className="dp-cell">
-              <dt className="mono">Kedalaman</dt>
-              <dd>
-                {event.depth_cm != null ? (
-                  <span className="mono dp-depth">{event.depth_cm} cm</span>
-                ) : (
-                  <span className="dp-muted">tidak tercatat</span>
-                )}
-              </dd>
-            </div>
-          </dl>
-
-          {event.note && <p className="dp-note">{event.note}</p>}
-
-          {/* Kelurahan history — the story behind this one point. */}
-          <section className="dp-history" aria-label={`Riwayat banjir ${event.kelurahan}`}>
-            <h3 className="dp-h3 mono">RIWAYAT KELURAHAN</h3>
-            <div className="dp-stats">
-              <div>
-                <span className="dp-stat-num mono">{stats.total}</span>
-                <span className="dp-stat-lbl">kejadian tercatat</span>
-              </div>
-              <div>
-                <span className="dp-stat-num mono">
-                  {stats.deepest != null ? `${stats.deepest}` : "–"}
-                  {stats.deepest != null && <span className="dp-unit"> cm</span>}
-                </span>
-                <span className="dp-stat-lbl">terdalam</span>
-              </div>
-              <div>
-                <span className="dp-stat-num mono">
-                  {stats.latest ? stats.latest.slice(0, 4) : "–"}
-                </span>
-                <span className="dp-stat-lbl">terakhir</span>
-              </div>
-            </div>
-
-            <div className="dp-spark" role="img" aria-label={`Kejadian per tahun di ${event.kelurahan}`}>
-              {stats.perYear.map((p) => (
-                <div key={p.year} className="dp-spark-col">
-                  <div className="dp-spark-bar-wrap">
-                    <div
-                      className={`dp-spark-bar${p.year === event.year ? " current" : ""}`}
-                      style={{ height: `${(p.count / stats.maxPerYear) * 100}%` }}
-                      title={`${p.year}: ${p.count} kejadian`}
-                    />
-                  </div>
-                  <span className="dp-spark-year mono">{`'${String(p.year).slice(2)}`}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <div className="dp-precision" role="note">
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="dp-info">
-              <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.3" />
-              <path d="M8 7v4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-              <circle cx="8" cy="4.6" r="0.9" fill="currentColor" />
-            </svg>
-            <span>
-              Titik adalah <strong>centroid kelurahan</strong>, bukan koordinat GPS presisi.
-            </span>
-          </div>
-
-          <div className="dp-source">
-            <span className="dp-source-label mono">Sumber</span>
-            {event.source_url ? (
-              <a href={event.source_url} target="_blank" rel="noopener noreferrer">
-                {event.source}
-              </a>
-            ) : (
-              <span>{event.source}</span>
-            )}
-          </div>
+    <aside className="detail sheet" role="dialog" aria-modal="false" aria-labelledby="detail-title">
+      <header className="dt-head">
+        <div>
+          <p className="label">Kejadian banjir · Kec. {event.kecamatan}</p>
+          <h2 id="detail-title" className="dt-title display">
+            {event.kelurahan}
+          </h2>
         </div>
-      )}
+        <button ref={closeRef} className="btn-square dt-close" onClick={onClose} aria-label="Tutup detail">
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </button>
+      </header>
+
+      <dl className="dt-rows">
+        <Row term="Tanggal">{formatDateID(event.date)}</Row>
+        <Row term="Kedalaman">
+          {event.depth_cm != null ? <span className="num">{event.depth_cm} cm</span> : <em>tidak tercatat</em>}
+        </Row>
+        <Row term="Umur data">
+          <span className="dt-recency" style={{ ["--accent" as string]: recency.color }}>
+            {recency.label}
+          </span>
+        </Row>
+        <Row term="Presisi">centroid kelurahan</Row>
+        <Row term="Sumber">
+          {event.source_url ? (
+            <a href={event.source_url} target="_blank" rel="noopener noreferrer">
+              {event.source}
+              <span aria-hidden="true"> ↗</span>
+            </a>
+          ) : (
+            event.source
+          )}
+        </Row>
+      </dl>
+
+      {event.note && <p className="dt-note">“{event.note}”</p>}
+
+      <section className="dt-history" aria-labelledby="detail-history">
+        <h3 id="detail-history" className="label">
+          Riwayat {event.kelurahan}, {fromYear}–{toYear}
+        </h3>
+
+        <div className="dt-figs">
+          <Figure value={history.events.length} unit="kejadian" />
+          <Figure value={history.deepestCm != null ? `${history.deepestCm}` : "–"} unit="cm terdalam" />
+          <Figure value={history.latest?.year ?? "–"} unit="terakhir" />
+        </div>
+
+        <ol className="dt-years" aria-label="Jumlah kejadian per tahun">
+          {history.perYear.map(({ year, count }) => (
+            <li key={year} className={year === event.year ? "current" : undefined}>
+              <span className="dt-year-count num">{count || ""}</span>
+              <span className="dt-year-bar" style={{ height: `${(count / maxPerYear) * 100}%` }} />
+              <span className="dt-year-label num">'{String(year).slice(2)}</span>
+              <span className="sr-only">
+                {year}: {count} kejadian
+              </span>
+            </li>
+          ))}
+        </ol>
+
+        <ul className="dt-list">
+          {history.events.slice(0, RECENT_LIMIT).map((e) => (
+            <li key={e.id}>
+              <button
+                className={`dt-list-item${e.id === event.id ? " current" : ""}`}
+                onClick={() => onSelect(e.id)}
+                aria-current={e.id === event.id ? "true" : undefined}
+              >
+                <span>{formatDateID(e.date)}</span>
+                <span className="dt-leader" aria-hidden="true" />
+                <span className="num">{e.depth_cm != null ? `${e.depth_cm} cm` : "–"}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <p className="dt-foot">
+        Titik di peta adalah centroid kelurahan, bukan koordinat GPS lokasi genangan.
+      </p>
     </aside>
+  );
+}
+
+function Row({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="dt-row">
+      <dt>{term}</dt>
+      <span className="dt-leader" aria-hidden="true" />
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+function Figure({ value, unit }: { value: number | string; unit: string }) {
+  return (
+    <p className="dt-fig">
+      <span className="num">{value}</span> {unit}
+    </p>
   );
 }

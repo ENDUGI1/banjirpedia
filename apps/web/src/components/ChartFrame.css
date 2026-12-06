@@ -1,0 +1,95 @@
+/* The frame sits over the map; everything outside it is the chart's margin. */
+.chart-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.cf-outer {
+  position: absolute;
+  inset: var(--gutter);
+  border: 1px solid var(--line-strong);
+  /* Paint the margin: map shows only inside the frame. */
+  box-shadow: 0 0 0 calc(var(--gutter) + 2px) var(--ink);
+}
+
+.cf-inner {
+  position: absolute;
+  inset: var(--band);
+  border: 1px solid var(--line);
+}
+
+.cf-band {
+  position: absolute;
+  overflow: hidden;
+}
+.cf-top,
+.cf-bottom {
+  left: 0;
+  right: 0;
+  height: var(--band);
+}
+.cf-top {
+  top: 0;
+}
+.cf-bottom {
+  bottom: 0;
+}
+.cf-left,
+.cf-right {
+  top: 0;
+  bottom: 0;
+  width: var(--band);
+}
+.cf-left {
+  left: 0;
+}
+.cf-right {
+  right: 0;
+}
+
+.cf-seg {
+  position: absolute;
+  background: var(--silt);
+  opacity: 0.5;
+}
+.cf-top .cf-seg,
+.cf-bottom .cf-seg {
+  top: 0;
+  bottom: 0;
+}
+.cf-left .cf-seg,
+.cf-right .cf-seg {
+  left: 0;
+  right: 0;
+}
+
+.cf-label {
+  position: absolute;
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+  color: var(--silt-dim);
+  white-space: nowrap;
+}
+.cf-label-x {
+  top: calc(-1 * var(--gutter));
+  height: var(--gutter);
+  line-height: var(--gutter);
+  transform: translateX(-50%);
+}
+.cf-label-y {
+  left: calc(-1 * var(--gutter));
+  width: var(--gutter);
+  writing-mode: vertical-rl;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-50%) rotate(180deg);
+}
+
+@media (max-width: 720px) {
+  .cf-label {
+    display: none;
+  }
+}

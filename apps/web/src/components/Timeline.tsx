@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { labelYm, type MonthBin } from "../lib/events";
+import { RECENCY_META, type MonthBin } from "../lib/events";
+import { labelYm } from "../lib/format";
 import "./Timeline.css";
 
 interface Props {
@@ -10,241 +11,267 @@ interface Props {
   onRange: (startYm: number, endYm: number) => void;
 }
 
-const SWEEP_MS = 850;
+const SWEEP_MS = 900;
+const PLAY_WINDOW = 12; // months
+const PLAY_STEP_MS = 110;
 
+type Handle = "start" | "end";
+
+/**
+ * Signature element. Drag positions live in refs and go straight to the DOM +
+ * map filter — never through React state per frame — so scrubbing stays 60 fps.
+ */
 export default function Timeline({ bins, minYm, maxYm, ready, onRange }: Props) {
   const n = maxYm - minYm + 1;
   const maxCount = useMemo(() => Math.max(1, ...bins.map((b) => b.count)), [bins]);
-
-  // Prefix sums for O(1) "events in [start,end]" during drag.
   const prefix = useMemo(() => {
-    const p = new Array(bins.length + 1).fill(0);
-    for (let i = 0; i < bins.length; i++) p[i + 1] = p[i] + bins[i]!.count;
+    const p = [0];
+    for (const b of bins) p.push(p[p.length - 1]! + b.count);
     return p;
   }, [bins]);
 
-  // Live values live in refs (no re-render on drag); state mirrors for aria + labels.
   const startRef = useRef(minYm);
   const endRef = useRef(maxYm);
   const [range, setRange] = useState<[number, number]>([minYm, maxYm]);
+  const [playing, setPlaying] = useState(false);
+  const playTimer = useRef<number | null>(null);
 
   const trackRef = useRef<HTMLDivElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);
-  const thumbStartRef = useRef<HTMLButtonElement>(null);
-  const thumbEndRef = useRef<HTMLButtonElement>(null);
+  const startHandleRef = useRef<HTMLButtonElement>(null);
+  const endHandleRef = useRef<HTMLButtonElement>(null);
   const clipRef = useRef<SVGRectElement>(null);
   const readoutRef = useRef<HTMLSpanElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
 
   const pct = useCallback((ym: number) => ((ym - minYm) / (n - 1)) * 100, [minYm, n]);
-
-  // Push current start/end into the DOM + the map. Never triggers a React render.
-  const paint = useCallback(
-    (start: number, end: number) => {
-      const sPct = pct(start);
-      const ePct = pct(end);
-      if (thumbStartRef.current) thumbStartRef.current.style.left = `${sPct}%`;
-      if (thumbEndRef.current) thumbEndRef.current.style.left = `${ePct}%`;
-      if (bandRef.current) {
-        bandRef.current.style.left = `${sPct}%`;
-        bandRef.current.style.width = `${ePct - sPct}%`;
-      }
-      if (clipRef.current) {
-        clipRef.current.setAttribute("x", String(start - minYm));
-        clipRef.current.setAttribute("width", String(end - start + 1));
-      }
-      const startIdx = start - minYm;
-      const endIdx = end - minYm;
-      if (readoutRef.current) readoutRef.current.textContent = `${labelYm(start)} – ${labelYm(end)}`;
-      if (countRef.current) countRef.current.textContent = String(prefix[endIdx + 1]! - prefix[startIdx]!);
-      onRange(start, end);
-    },
-    [pct, minYm, prefix, onRange],
+  const countIn = useCallback(
+    (start: number, end: number) => prefix[end - minYm + 1]! - prefix[start - minYm]!,
+    [prefix, minYm],
   );
 
-  // Load orchestration: reveal events oldest → newest, then settle on full range.
+  /** Push a window to the DOM and the map. No React render. */
+  const paint = useCallback(
+    (start: number, end: number) => {
+      startRef.current = start;
+      endRef.current = end;
+      const s = pct(start);
+      const e = pct(end);
+      startHandleRef.current?.style.setProperty("left", `${s}%`);
+      endHandleRef.current?.style.setProperty("left", `${e}%`);
+      bandRef.current?.style.setProperty("left", `${s}%`);
+      bandRef.current?.style.setProperty("width", `${e - s}%`);
+      clipRef.current?.setAttribute("x", String(start - minYm));
+      clipRef.current?.setAttribute("width", String(end - start + 1));
+      if (readoutRef.current) readoutRef.current.textContent = `${labelYm(start)} – ${labelYm(end)}`;
+      if (countRef.current) countRef.current.textContent = String(countIn(start, end));
+      onRange(start, end);
+    },
+    [pct, minYm, countIn, onRange],
+  );
+
+  const commit = useCallback(() => setRange([startRef.current, endRef.current]), []);
+
+  const stopPlaying = useCallback(() => {
+    if (playTimer.current !== null) window.clearInterval(playTimer.current);
+    playTimer.current = null;
+    setPlaying(false);
+  }, []);
+
+  useEffect(() => stopPlaying, [stopPlaying]);
+
+  // Load orchestration: events appear oldest → newest, then settle on full range.
   useEffect(() => {
     if (!ready) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    startRef.current = minYm;
-    if (reduce) {
-      endRef.current = maxYm;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       paint(minYm, maxYm);
-      setRange([minYm, maxYm]);
+      commit();
       return;
     }
     let raf = 0;
     const t0 = performance.now();
     const tick = (now: number) => {
       const p = Math.min(1, (now - t0) / SWEEP_MS);
-      const end = Math.round(minYm + p * (maxYm - minYm));
-      endRef.current = end;
-      paint(minYm, end);
-      if (p < 1) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        setRange([minYm, maxYm]);
-      }
+      paint(minYm, Math.round(minYm + p * (maxYm - minYm)));
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else commit();
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [ready, minYm, maxYm, paint]);
+  }, [ready, minYm, maxYm, paint, commit]);
 
-  // Pointer drag for a thumb.
-  const startDrag = useCallback(
-    (which: "start" | "end") => (e: React.PointerEvent) => {
-      e.preventDefault();
-      (e.target as HTMLElement).setPointerCapture(e.pointerId);
-      const rect = trackRef.current!.getBoundingClientRect();
-      const move = (ev: PointerEvent) => {
-        const frac = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
-        let ym = Math.round(minYm + frac * (n - 1));
-        if (which === "start") {
-          ym = Math.min(ym, endRef.current);
-          startRef.current = ym;
-        } else {
-          ym = Math.max(ym, startRef.current);
-          endRef.current = ym;
-        }
-        paint(startRef.current, endRef.current);
-      };
-      const up = (ev: PointerEvent) => {
-        (e.target as HTMLElement).releasePointerCapture?.(ev.pointerId);
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", up);
-        setRange([startRef.current, endRef.current]);
-      };
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerup", up);
-    },
-    [minYm, n, paint],
-  );
-
-  // Keyboard support on each thumb.
-  const onKey = useCallback(
-    (which: "start" | "end") => (e: React.KeyboardEvent) => {
-      const step = e.shiftKey || e.key === "PageUp" || e.key === "PageDown" ? 12 : 1;
-      let delta = 0;
-      if (e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "PageDown") delta = -step;
-      else if (e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "PageUp") delta = step;
-      else if (e.key === "Home") delta = -9999;
-      else if (e.key === "End") delta = 9999;
-      else return;
-      e.preventDefault();
-      if (which === "start") {
-        startRef.current = clamp(startRef.current + delta, minYm, endRef.current);
-      } else {
-        endRef.current = clamp(endRef.current + delta, startRef.current, maxYm);
+  const togglePlay = () => {
+    if (playing) {
+      stopPlaying();
+      commit();
+      return;
+    }
+    let start = minYm;
+    setPlaying(true);
+    paint(start, start + PLAY_WINDOW - 1);
+    playTimer.current = window.setInterval(() => {
+      start += 1;
+      if (start + PLAY_WINDOW - 1 > maxYm) {
+        stopPlaying();
+        paint(minYm, maxYm);
+        commit();
+        return;
       }
-      paint(startRef.current, endRef.current);
-      setRange([startRef.current, endRef.current]);
-    },
-    [minYm, maxYm, paint],
-  );
+      paint(start, start + PLAY_WINDOW - 1);
+    }, PLAY_STEP_MS);
+  };
 
-  // Year ticks (Jan of each year in range).
-  const yearTicks = useMemo(() => {
-    const startYear = Math.floor(minYm / 12);
-    const endYear = Math.floor(maxYm / 12);
-    const ticks: { year: number; left: number }[] = [];
-    for (let y = startYear; y <= endYear; y++) ticks.push({ year: y, left: pct(y * 12) });
-    return ticks;
+  const showAll = () => {
+    stopPlaying();
+    paint(minYm, maxYm);
+    commit();
+  };
+
+  const startDrag = (which: Handle) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    stopPlaying();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const rect = trackRef.current!.getBoundingClientRect();
+    const move = (ev: PointerEvent) => {
+      const frac = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+      const ym = Math.round(minYm + frac * (n - 1));
+      if (which === "start") paint(Math.min(ym, endRef.current), endRef.current);
+      else paint(startRef.current, Math.max(ym, startRef.current));
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      commit();
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  };
+
+  const onKey = (which: Handle) => (e: React.KeyboardEvent) => {
+    const big = e.shiftKey || e.key === "PageUp" || e.key === "PageDown";
+    const deltas: Record<string, number> = {
+      ArrowLeft: -1, ArrowDown: -1, PageDown: -12,
+      ArrowRight: 1, ArrowUp: 1, PageUp: 12,
+      Home: -Infinity, End: Infinity,
+    };
+    let delta = deltas[e.key];
+    if (delta === undefined) return;
+    if (big && Math.abs(delta) === 1) delta *= 12;
+    e.preventDefault();
+    stopPlaying();
+    if (which === "start") paint(clamp(startRef.current + delta, minYm, endRef.current), endRef.current);
+    else paint(startRef.current, clamp(endRef.current + delta, startRef.current, maxYm));
+    commit();
+  };
+
+  const years = useMemo(() => {
+    const out: { year: number; left: number }[] = [];
+    for (let y = Math.ceil(minYm / 12); y * 12 <= maxYm; y++) out.push({ year: y, left: pct(y * 12) });
+    return out;
   }, [minYm, maxYm, pct]);
 
-  const initialCount = prefix[range[1] - minYm + 1]! - prefix[range[0] - minYm]!;
+  const isFull = range[0] === minYm && range[1] === maxYm;
 
   return (
     <section className="timeline" aria-label="Lini masa kejadian banjir">
-      <div className="tl-head mono">
-        <span className="tl-label">LINI MASA</span>
-        <span className="tl-readout">
+      <div className="tl-meta">
+        <p className="label">Lini masa kejadian</p>
+        <p className="tl-readout num">
           <span ref={readoutRef}>{`${labelYm(range[0])} – ${labelYm(range[1])}`}</span>
-          <span className="tl-count">
-            · <span ref={countRef}>{initialCount}</span> kejadian
-          </span>
-        </span>
+        </p>
+        <p className="tl-count">
+          <span ref={countRef} className="num">
+            {countIn(range[0], range[1])}
+          </span>{" "}
+          kejadian dalam rentang
+        </p>
+        <div className="tl-actions">
+          <button className="btn-square tl-btn" onClick={togglePlay} aria-pressed={playing}>
+            {playing ? (
+              <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
+                <path d="M2.5 1.5v8M8.5 1.5v8" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            ) : (
+              <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true">
+                <path d="M2.5 1.2 9.5 5.5l-7 4.3z" fill="currentColor" />
+              </svg>
+            )}
+            <span>{playing ? "Jeda" : "Putar"}</span>
+          </button>
+          <button className="btn-square tl-btn" onClick={showAll} disabled={isFull && !playing}>
+            <span>Semua</span>
+          </button>
+        </div>
       </div>
 
       <div className="tl-track" ref={trackRef}>
-        <svg
-          className="tl-hist"
-          viewBox={`0 0 ${n} 100`}
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
+        <svg className="tl-hist" viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <clipPath id="tl-range-clip">
+            <clipPath id="tl-window">
               <rect ref={clipRef} x={0} y={0} width={n} height={100} />
             </clipPath>
           </defs>
-          <g className="tl-bars-base">
+          <g className="tl-ticks">
             {bins.map((b, i) => (
-              <rect
-                key={b.ym}
-                x={i + 0.15}
-                width={0.7}
-                y={100 - barH(b.count, maxCount)}
-                height={barH(b.count, maxCount)}
-              />
+              <line key={b.ym} x1={i + 0.5} x2={i + 0.5} y1={b.ym % 12 === 0 ? 88 : 95} y2={100} />
             ))}
           </g>
-          <g className="tl-bars-active" clipPath="url(#tl-range-clip)">
-            {bins.map((b, i) => (
-              <rect
-                key={b.ym}
-                x={i + 0.15}
-                width={0.7}
-                y={100 - barH(b.count, maxCount)}
-                height={barH(b.count, maxCount)}
-              />
-            ))}
-          </g>
+          <Bars bins={bins} maxCount={maxCount} className="tl-bars-dim" />
+          <Bars bins={bins} maxCount={maxCount} className="tl-bars-live" clip="url(#tl-window)" />
         </svg>
 
         <div className="tl-band" ref={bandRef} aria-hidden="true" />
 
-        {yearTicks.map((t) => (
-          <span key={t.year} className="tl-year mono" style={{ left: `${t.left}%` }}>
-            {t.year}
+        {years.map((y) => (
+          <span key={y.year} className="tl-year num" style={{ left: `${y.left}%` }}>
+            {y.year}
           </span>
         ))}
 
-        <button
-          ref={thumbStartRef}
-          className="tl-thumb"
-          style={{ left: `${pct(range[0])}%` }}
-          role="slider"
-          tabIndex={0}
-          aria-label="Awal periode"
-          aria-valuemin={minYm}
-          aria-valuemax={maxYm}
-          aria-valuenow={range[0]}
-          aria-valuetext={labelYm(range[0])}
-          onPointerDown={startDrag("start")}
-          onKeyDown={onKey("start")}
-        />
-        <button
-          ref={thumbEndRef}
-          className="tl-thumb"
-          style={{ left: `${pct(range[1])}%` }}
-          role="slider"
-          tabIndex={0}
-          aria-label="Akhir periode"
-          aria-valuemin={minYm}
-          aria-valuemax={maxYm}
-          aria-valuenow={range[1]}
-          aria-valuetext={labelYm(range[1])}
-          onPointerDown={startDrag("end")}
-          onKeyDown={onKey("end")}
-        />
+        {(["start", "end"] as const).map((which) => {
+          const value = which === "start" ? range[0] : range[1];
+          return (
+            <button
+              key={which}
+              ref={which === "start" ? startHandleRef : endHandleRef}
+              className={`tl-handle tl-handle-${which}`}
+              style={{ left: `${pct(value)}%` }}
+              role="slider"
+              aria-label={which === "start" ? "Awal periode" : "Akhir periode"}
+              aria-valuemin={minYm}
+              aria-valuemax={maxYm}
+              aria-valuenow={value}
+              aria-valuetext={labelYm(value)}
+              onPointerDown={startDrag(which)}
+              onKeyDown={onKey(which)}
+            />
+          );
+        })}
       </div>
     </section>
   );
 }
 
-function barH(count: number, maxCount: number): number {
-  if (count === 0) return 2; // a visible floor so empty months still read as a baseline
-  return 8 + (count / maxCount) * 88;
+function Bars({ bins, maxCount, className, clip }: { bins: MonthBin[]; maxCount: number; className: string; clip?: string }) {
+  return (
+    <g className={className} clipPath={clip}>
+      {bins.map((b, i) =>
+        b.count === 0 ? null : (
+          <rect
+            key={b.ym}
+            x={i + 0.16}
+            width={0.68}
+            y={86 - (b.count / maxCount) * 80}
+            height={(b.count / maxCount) * 80}
+            fill={RECENCY_META[b.recency].color}
+          />
+        ),
+      )}
+    </g>
+  );
 }
 
 function clamp(v: number, lo: number, hi: number): number {

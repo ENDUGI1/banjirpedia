@@ -7,135 +7,145 @@ interface Props {
 }
 const { city } = Astro.props;
 const profile = riskProfileOf(city);
-const samarindaProfile = RISK_PROFILES.riverine_inundation;
+const reference = RISK_PROFILES.riverine_inundation;
 ---
 
 <section class="coming" aria-labelledby="cs-title">
-  <div class="panel">
-    <p class="kicker mono">FASE 2</p>
-    <h1 id="cs-title">{city.name} sedang disiapkan</h1>
+  <div class="sheet panel">
+    <p class="label">Fase 2 · {city.province}</p>
+    <h1 id="cs-title" class="display">{city.name}<br /><span>sedang disiapkan</span></h1>
     <p class="lead">
-      Arsitektur peta ini multi-kota sejak awal, jadi {city.name} sudah punya tempatnya
-      di registry. Datanya yang belum — dan profil risikonya berbeda.
+      Arsitektur peta ini multi-kota sejak awal, jadi {city.name} sudah punya tempat di registry.
+      Datanya belum diproses — dan jenis risikonya berbeda dari Samarinda.
     </p>
 
-    <div class="contrast">
-      <div class="col">
-        <p class="label mono">SAMARINDA</p>
-        <p class="profile">{samarindaProfile.label}</p>
-        <p class="note">{samarindaProfile.tagline}.</p>
+    <dl class="compare">
+      <div>
+        <dt class="label">Samarinda</dt>
+        <dd>
+          <strong>{reference.label}</strong>
+          <span>{reference.tagline}.</span>
+        </dd>
       </div>
-      <div class="col accent">
-        <p class="label mono">{city.name.toUpperCase()}</p>
-        <p class="profile">{profile.label}</p>
-        <p class="note">{profile.tagline}.</p>
+      <div class="accent">
+        <dt class="label">{city.name}</dt>
+        <dd>
+          <strong>{profile.label}</strong>
+          <span>{profile.tagline}.</span>
+        </dd>
       </div>
-    </div>
+    </dl>
 
     <p class="foot">
-      Itu sebabnya legend dan istilah di peta {city.name} nanti tidak sama dengan Samarinda:
-      bukan soal luapan sungai, tapi air yang datang cepat di lereng.
+      Karena itu legenda dan istilah di peta {city.name} nanti membahas lereng dan limpasan cepat,
+      bukan luapan sungai.
     </p>
 
-    <a class="back mono" href="/samarinda">← Lihat Samarinda dulu</a>
+    <a class="back" href="/samarinda">Buka peta Samarinda <span aria-hidden="true">→</span></a>
   </div>
 </section>
 
 <style>
   .coming {
     position: absolute;
-    inset: 0;
+    inset: var(--header-h) 0 0 0;
     display: grid;
     place-items: center;
-    padding: calc(var(--header-h) + 16px) 16px 24px;
-    background:
-      radial-gradient(120% 80% at 50% -10%, rgba(74, 168, 192, 0.06), transparent 60%),
-      var(--ink);
+    padding: 24px 16px;
     overflow-y: auto;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 47px, rgba(28, 43, 54, 0.45) 47px 48px),
+      repeating-linear-gradient(90deg, transparent 0 47px, rgba(28, 43, 54, 0.45) 47px 48px),
+      var(--ink);
   }
   .panel {
-    max-width: 560px;
     width: 100%;
-  }
-  .kicker {
-    font-size: 11px;
-    letter-spacing: 0.22em;
-    color: var(--silt);
-    margin: 0 0 10px;
+    max-width: 580px;
+    padding: 32px 32px 28px;
   }
   h1 {
-    font-size: clamp(26px, 6vw, 40px);
-    font-weight: 700;
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-    margin: 0 0 12px;
+    margin-top: 10px;
+    font-size: clamp(34px, 7vw, 56px);
+  }
+  h1 span {
+    color: var(--silt);
+    font-weight: 600;
   }
   .lead {
-    color: var(--text-dim);
+    margin-top: 16px;
+    max-width: 50ch;
     font-size: 15px;
-    margin: 0 0 24px;
-    max-width: 48ch;
+    line-height: 1.6;
+    color: var(--text-dim);
   }
-  .contrast {
+  .compare {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 1px;
-    background: var(--line);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    overflow: hidden;
-    margin-bottom: 20px;
+    margin: 24px 0 0;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
   }
-  .col {
-    background: var(--panel);
-    padding: 16px;
+  .compare > div {
+    padding: 14px 16px 14px 0;
   }
-  .col.accent {
-    background: color-mix(in srgb, var(--panel) 84%, var(--siaga));
+  .compare > div + div {
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
   }
-  .label {
-    font-size: 10px;
-    letter-spacing: 0.16em;
-    color: var(--silt);
-    margin: 0 0 8px;
+  .compare .accent {
+    box-shadow: inset 0 2px 0 var(--siaga);
   }
-  .profile {
+  .compare dd {
+    margin: 6px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .compare strong {
     font-family: var(--font-display);
-    font-weight: 700;
+    font-stretch: 112%;
     font-size: 17px;
-    margin: 0 0 6px;
+    font-weight: 700;
   }
-  .note {
+  .compare span {
     font-size: 13px;
+    line-height: 1.5;
     color: var(--text-dim);
-    margin: 0;
   }
   .foot {
+    margin-top: 18px;
     font-size: 13px;
+    line-height: 1.6;
     color: var(--text-dim);
-    margin: 0 0 24px;
-    max-width: 52ch;
   }
   .back {
     display: inline-flex;
     align-items: center;
+    gap: 10px;
     min-height: 44px;
-    padding: 0 16px;
-    font-size: 13px;
-    letter-spacing: 0.06em;
+    margin-top: 22px;
+    padding: 0 18px;
+    border: 1px solid var(--silt);
     color: var(--text);
     text-decoration: none;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    transition: border-color var(--t-fast) var(--ease);
+    font-size: 14px;
+    transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
   }
   .back:hover {
-    border-color: var(--water);
+    background: var(--silt);
+    color: var(--ink);
   }
-
-  @media (max-width: 480px) {
-    .contrast {
+  @media (max-width: 520px) {
+    .panel {
+      padding: 22px 18px;
+    }
+    .compare {
       grid-template-columns: 1fr;
+    }
+    .compare > div + div {
+      padding-left: 0;
+      border-left: 0;
+      border-top: 1px solid var(--line);
     }
   }
 </style>
