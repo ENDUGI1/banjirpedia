@@ -54,24 +54,34 @@ flowchart LR
 
 ```
 banjirpedia/
-├── apps/web/                 # Astro v5 + React islands + TypeScript strict
-│   ├── src/
-│   │   ├── components/       # Map island, Timeline, LayerControl, DetailPanel, RainBadge
-│   │   ├── lib/cities/       # ⭐ city registry — one file per city
-│   │   ├── lib/{events,weather}.ts
-│   │   └── pages/[city].astro
-│   └── api/weather.js        # Vercel Edge function — BMKG proxy + cache
-├── pipeline/                 # Python — reproducible with `make all`
-│   ├── src/01_fetch_dibi.py  # pull historical events from DIBI BNPB
-│   ├── src/02_clean_events.py# normalise → events.geojson (the "messy gov data" step)
-│   ├── src/03_hazard_zones.py# DEMNAS + rivers → hazard.geojson
-│   └── data/seed/            # curated events (committed); raw is gitignored
+├── apps/web/                     # Astro v5 + React islands + TypeScript strict
+│   ├── api/weather.ts            # Vercel Edge function — thin BMKG proxy, 30 min cache
+│   └── src/
+│       ├── components/           # presentational: MapApp (composition root), ChartFrame,
+│       │                         #   Cartouche, DetailPanel, Timeline, AboutPanel
+│       ├── hooks/                # useMaplibre, useFloodData, useDataLayers, useWeather, usePointer
+│       ├── lib/
+│       │   ├── cities/           # ⭐ city registry — one file per city
+│       │   ├── events.ts         # domain: recency, histogram, kelurahan history (pure)
+│       │   ├── format.ts         # Indonesian dates, chart-style DMS coordinates (pure)
+│       │   ├── theme.ts          # palette tokens shared by CSS and map paints
+│       │   ├── weather/          # BMKG normaliser (pure, shared with the edge fn) + client
+│       │   └── map/              # basemap theme rules, layer registry, actions, graticule
+│       └── pages/[city].astro
+├── pipeline/                     # Python — reproducible with `make all`
+│   ├── src/01_fetch_dibi.py      # pull historical events from DIBI BNPB
+│   ├── src/02_clean_events.py    # normalise → events.geojson (the "messy gov data" step)
+│   ├── src/03_hazard_zones.py    # DEMNAS + rivers → hazard.geojson
+│   └── data/seed/                # curated events (committed); raw is gitignored
 └── README.md
 ```
 
 **Stack:** Astro v5 · React islands (`client:only`) · MapLibre GL JS · OpenFreeMap dark basemap (no token) · TypeScript strict · Python 3.11+ (`shapely`, `rasterio`, `numpy`) · Vercel.
 
 A few decisions worth calling out:
+
+- **Layered, testable code.** Components only render; hooks own lifecycles (map, data, weather); everything with logic — recency, histograms, graticule ticks, BMKG parsing — is a pure function with unit tests. Map layers come from a registry and basemap restyling from a rule list, so extending either means adding data, not editing control flow.
+- **A chart, not a dashboard.** The map sits in a graduated nautical-chart border with live lat/lon in the margin; the OpenFreeMap basemap is recoloured into the project palette; markers are drawn like soundings.
 
 - **The 60 fps timeline** filters points with a single MapLibre `setFilter` and drives the drag handles straight through refs/DOM — never React state per frame.
 - **Resilient basemap.** If OpenFreeMap can't load (bad network is exactly when people open a flood map), the app falls back to a self-contained dark style and still renders every flood layer. Data is handed to MapLibre inline, so it doesn't depend on the map's own network stack.
@@ -123,6 +133,7 @@ Samarinda is `riverine_inundation`; Balikpapan is `flash_flood_landslide` — so
 pnpm install
 pnpm dev                      # http://localhost:4321  (live BMKG via a dev proxy)
 pnpm build                    # static output in apps/web/dist
+pnpm --filter web test        # unit tests (vitest)
 
 # Data pipeline (reproducible)
 cd pipeline
