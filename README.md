@@ -6,6 +6,8 @@
 
 An interactive map that answers the three questions a Samarinda resident asks when the rain starts: *where does it usually flood, how exposed is my area, and is it pouring upstream right now?*
 
+**Live: [banjirpedia-web.vercel.app/samarinda](https://banjirpedia-web.vercel.app/samarinda)**
+
 > Portfolio project by **Fauzan** (ENDUGI1) · [drezantara.com](https://drezantara.com)
 
 ![Banjirpedia](apps/web/public/og.png)

@@ -32,7 +32,7 @@ function bmkgDevProxy() {
 // standalone Vercel Edge function in apps/web/api/, so no SSR adapter is needed.
 export default defineConfig({
   // Update to the production domain after deploying; used for canonical + OG URLs.
-  site: "https://banjirpedia.vercel.app",
+  site: "https://banjirpedia-web.vercel.app",
   output: "static",
   integrations: [react(), sitemap()],
   build: {

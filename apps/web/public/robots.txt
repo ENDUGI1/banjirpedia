@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://banjirpedia.vercel.app/sitemap-index.xml
+Sitemap: https://banjirpedia-web.vercel.app/sitemap-index.xml
