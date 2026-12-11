@@ -1,0 +1,179 @@
+---
+import Base from "../../../layouts/Base.astro";
+import Header from "../../../components/Header.astro";
+import AboutPanel from "../../../components/AboutPanel.tsx";
+import { listCities } from "../../../lib/cities";
+import type { CityConfig } from "../../../lib/cities/types";
+import { depthLabel, KIND_LABEL, kelurahanHistory, monthIndexNow, recencyOf, RECENCY_META } from "../../../lib/events";
+import { formatDateID } from "../../../lib/format";
+import { loadCityData, type CityData } from "../../../lib/server/cityData";
+import { slugify } from "../../../lib/slug";
+import { areaPath, fitFrame } from "../../../lib/svgMap";
+import "../../../styles/page.css";
+
+export function getStaticPaths() {
+  return listCities().flatMap((city) => {
+    const data = city.status === "live" ? loadCityData(city) : null;
+    if (!data) return [];
+    return data.kelurahan.features.map((feature) => ({
+      params: { city: city.id, kelurahan: slugify(feature.properties.name) },
+      props: { city, data, name: feature.properties.name },
+    }));
+  });
+}
+
+interface Props {
+  city: CityConfig;
+  data: CityData;
+  name: string;
+}
+const { city, data, name } = Astro.props;
+
+const FIRST_YEAR = 2020;
+const nowYm = monthIndexNow();
+const feature = data.kelurahan.features.find((f) => f.properties.name === name)!;
+const kecamatan = feature.properties.kecamatan;
+const all = data.events.features.map((f) => f.properties);
+const history = kelurahanHistory(all, name, FIRST_YEAR, Math.floor(nowYm / 12));
+const count = history.events.length;
+const shares = data.hazardShares[name] ?? {};
+const lowShare = (shares.tinggi ?? 0) + (shares.sedang ?? 0);
+const pct = (v = 0) => `${Math.round(v * 100)}%`;
+
+// Mini map: the kelurahan outline with every recorded location inside it.
+const frame = fitFrame(feature.geometry, 440, 340);
+const outline = areaPath(feature.geometry, frame);
+const points = data.events.features
+  .filter((f) => f.properties.kelurahan === name)
+  .map((f) => {
+    const [x, y] = frame.project(f.geometry.coordinates);
+    return { x, y, gps: f.properties.precision === "titik", color: RECENCY_META[recencyOf(f.properties.ym, nowYm)].color };
+  });
+
+const neighbours = data.kelurahan.features
+  .map((f) => f.properties)
+  .filter((p) => p.kecamatan === kecamatan && p.name !== name)
+  .map((p) => p.name)
+  .sort((a, b) => a.localeCompare(b));
+
+const [lon, lat] = feature.properties.label_point;
+const mapHref = `/${city.id}?p=${lat.toFixed(5)},${lon.toFixed(5)}`;
+const latest = history.latest;
+
+const lead =
+  count > 0
+    ? `${count} kejadian banjir tercatat di ${name} sejak ${FIRST_YEAR}; terakhir ${formatDateID(latest!.date)}` +
+      (history.deepestCm != null ? `, dengan tinggi air hingga ${history.deepestCm} cm.` : ".")
+    : `Belum ada kejadian banjir di ${name} dalam catatan kami.`;
+const title = `Banjir di ${name}, ${city.name} — riwayat & zona rawan`;
+---
+
+<Base title={`${title} · Banjirpedia`} description={`${lead} Peta dan sumber data lengkap di Banjirpedia.`}>
+  <a href="#konten" class="skip-link">Lompat ke konten</a>
+  <Header currentCityId={city.id}>
+    <AboutPanel slot="badge" client:only="react" cityName={city.name} sources={city.dataSources} />
+  </Header>
+  <main class="page" id="konten" tabindex="-1">
+    <article class="page-inner">
+      <nav class="crumbs" aria-label="Lokasi halaman">
+        <a href={`/${city.id}`}>{city.name}</a><span aria-hidden="true">/</span>
+        <a href={`/${city.id}/kelurahan`}>Kelurahan</a><span aria-hidden="true">/</span>
+        <span aria-current="page">{name}</span>
+      </nav>
+
+      <header class="page-head">
+        <p class="label">Kelurahan · Kec. {kecamatan} · {city.name}</p>
+        <h1 class="page-title display">{name}</h1>
+        <p class="page-lead">
+          {lead}
+          {count === 0 && " Itu bukan berarti tidak pernah banjir: data kami belum lengkap."}
+          {lowShare > 0 && (
+            <>
+              {" "}<strong>{pct(lowShare)}</strong> wilayahnya termasuk tanah rendah dekat sungai (estimasi rawan tinggi–sedang).
+            </>
+          )}
+        </p>
+        <div class="page-actions">
+          <a class="btn-line" href={mapHref}>Cek {name} di peta <span aria-hidden="true">→</span></a>
+          <a class="btn-line quiet" href={`/${city.id}/kelurahan`}>Semua kelurahan</a>
+        </div>
+      </header>
+
+      <div class="page-grid">
+        <section class="sheet page-sheet" aria-labelledby="peta-kecil">
+          <h2 id="peta-kecil" class="label">Batas kelurahan & lokasi tercatat</h2>
+          <svg class="minimap" width={frame.width} height={frame.height} viewBox={`0 0 ${frame.width} ${frame.height}`} role="img" aria-label={`Peta batas ${name} dengan ${points.length} lokasi banjir tercatat`}>
+            <path class="area" d={outline} />
+            {points.map((p) => (
+              <circle cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r={p.gps ? 5 : 7} class={p.gps ? "pt-gps" : "pt-kel"} fill={p.color} stroke={p.gps ? undefined : p.color} />
+            ))}
+          </svg>
+          <p class="minimap-note">Titik padat = koordinat BPBD. Titik berongga = hanya tingkat kelurahan, diletakkan di tengah wilayah.</p>
+        </section>
+
+        <section class="sheet page-sheet" aria-labelledby="ringkasan">
+          <h2 id="ringkasan" class="label">Ringkasan</h2>
+          <dl class="rows">
+            <div class="dt-row"><dt>Kejadian tercatat</dt><span class="dt-leader" aria-hidden="true"></span><dd class="num">{count}</dd></div>
+            <div class="dt-row"><dt>Terakhir</dt><span class="dt-leader" aria-hidden="true"></span><dd>{latest ? formatDateID(latest.date) : "–"}</dd></div>
+            <div class="dt-row"><dt>Tinggi air terdalam</dt><span class="dt-leader" aria-hidden="true"></span><dd class="num">{history.deepestCm != null ? `${history.deepestCm} cm` : "–"}</dd></div>
+            <div class="dt-row"><dt>Zona rawan tinggi</dt><span class="dt-leader" aria-hidden="true"></span><dd class="num">{pct(shares.tinggi)} luas</dd></div>
+            <div class="dt-row"><dt>Zona rawan sedang</dt><span class="dt-leader" aria-hidden="true"></span><dd class="num">{pct(shares.sedang)} luas</dd></div>
+            <div class="dt-row"><dt>Zona rawan rendah</dt><span class="dt-leader" aria-hidden="true"></span><dd class="num">{pct(shares.rendah)} luas</dd></div>
+          </dl>
+          <div class="zone-bar" role="img" aria-label={`Porsi wilayah: tinggi ${pct(shares.tinggi)}, sedang ${pct(shares.sedang)}, rendah ${pct(shares.rendah)}`}>
+            <span style={`width:${pct(shares.tinggi)};background:rgba(74,168,192,0.85)`}></span>
+            <span style={`width:${pct(shares.sedang)};background:rgba(74,168,192,0.5)`}></span>
+            <span style={`width:${pct(shares.rendah)};background:rgba(74,168,192,0.22)`}></span>
+          </div>
+        </section>
+      </div>
+
+      <section class="page-section" aria-labelledby="riwayat">
+        <h2 id="riwayat">Riwayat banjir</h2>
+        {count === 0 ? (
+          <p>Belum ada kejadian yang tercatat untuk {name}. Rekap BPBD 2023–2024 sudah lengkap; tahun lain hanya memuat kejadian besar yang diberitakan.</p>
+        ) : (
+          <table class="history">
+            <thead>
+              <tr><th>Tanggal</th><th>Jenis</th><th>Lokasi</th><th>Tinggi air</th><th>Terdampak</th><th>Hujan 3 hari</th><th>Sumber</th></tr>
+            </thead>
+            <tbody>
+              {history.events.map((e) => {
+                const rain = data.rainfall?.events[e.event_id];
+                return (
+                  <tr>
+                    <td class="date">{formatDateID(e.date)}</td>
+                    <td data-label="Jenis"><span class="kind" style={`--accent:${RECENCY_META[recencyOf(e.ym, nowYm)].color}`}>{KIND_LABEL[e.kind]}</span></td>
+                    <td data-label="Lokasi">{e.place ?? (e.precision === "kelurahan" ? "tingkat kelurahan" : "–")}</td>
+                    <td data-label="Tinggi air" class="num">{depthLabel(e) ?? "–"}</td>
+                    <td data-label="Terdampak">{e.affected ?? e.event_total ?? "–"}</td>
+                    <td data-label="Hujan 3 hari" class="num">{rain ? `${rain.three_day_mm} mm` : "–"}</td>
+                    <td data-label="Sumber"><a href={e.source_url} target="_blank" rel="noopener noreferrer">{e.source}</a></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {neighbours.length > 0 && (
+        <section class="page-section" aria-labelledby="tetangga">
+          <h2 id="tetangga">Kelurahan lain di Kec. {kecamatan}</h2>
+          <ul class="kel-links">
+            {neighbours.map((n) => (
+              <li><a href={`/${city.id}/kelurahan/${slugify(n)}`}>{n}</a></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <p class="caveat">
+        Catatan: kejadian 2023–2024 berasal dari rekap resmi BPBD Kota Samarinda; tahun lain hanya kejadian besar yang
+        diberitakan. Zona rawan adalah estimasi tanah rendah dekat sungai dari elevasi Copernicus, bukan prediksi resmi.
+        Curah hujan dari reanalisis ERA5 (~25 km). Gunakan sebagai bahan pertimbangan, bukan jaminan aman atau rawan.
+      </p>
+    </article>
+  </main>
+</Base>

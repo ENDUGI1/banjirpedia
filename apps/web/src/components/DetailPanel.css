@@ -180,6 +180,18 @@
   color: var(--water);
 }
 
+.dt-page-link {
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--water);
+  text-decoration: none;
+}
+.dt-page-link:hover {
+  text-decoration: underline;
+}
+
 .dt-foot {
   margin-top: 14px;
   padding-top: 10px;

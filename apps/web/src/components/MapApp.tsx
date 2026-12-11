@@ -163,6 +163,7 @@ export default function MapApp({ city }: { city: CityConfig }) {
       />
       {selected ? (
         <DetailPanel
+          cityId={city.id}
           event={selected}
           allEvents={data.events}
           rain={data.rainfall?.events[selected.event_id] ?? null}
@@ -172,7 +173,7 @@ export default function MapApp({ city }: { city: CityConfig }) {
           onSelect={openEvent}
         />
       ) : (
-        report && <LocationPanel report={report} onClose={location.clear} onOpenEvent={openEvent} />
+        report && <LocationPanel cityId={city.id} report={report} onClose={location.clear} onOpenEvent={openEvent} />
       )}
       {bins.length > 0 && (
         <Timeline

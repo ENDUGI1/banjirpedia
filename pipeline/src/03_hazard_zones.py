@@ -142,6 +142,16 @@ def main() -> int:
         "features": features,
     })
 
+    # Share of each kelurahan inside each band — feeds the per-kelurahan pages.
+    shares = {}
+    for f in kel["features"]:
+        area = shape(f["geometry"])
+        shares[f["properties"]["name"]] = {
+            level: round(area.intersection(zone).area / area.area, 3) if area.area else 0
+            for level, zone in zones.items()
+        }
+    write_json(WEB_DATA / "kelurahan_hazard.json", shares)
+
     km2 = lambda g: g.area * 111_320 * 110_540 / 1e6  # noqa: E731 — fine near the equator
     for level in ("tinggi", "sedang", "rendah"):
         if level in zones:

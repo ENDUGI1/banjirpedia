@@ -5,10 +5,12 @@ import { formatDistance } from "../lib/geo";
 import type { HazardLevel, LocationReport } from "../lib/locationReport";
 import { HAZARD_OPACITY } from "../lib/map/layers";
 import LeaderRow from "./ui/LeaderRow";
+import { slugify } from "../lib/slug";
 import "./DetailPanel.css";
 import "./LocationPanel.css";
 
 interface Props {
+  cityId: string;
   report: LocationReport;
   onClose: () => void;
   onOpenEvent: (id: string) => void;
@@ -34,7 +36,7 @@ function reading(r: LocationReport): string {
 }
 
 /** Answers "seberapa rawan lokasi saya?" for one point, from data already on the page. */
-export default function LocationPanel({ report, onClose, onOpenEvent }: Props) {
+export default function LocationPanel({ cityId, report, onClose, onOpenEvent }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [lng, lat] = report.point;
   const history = report.history;
@@ -116,6 +118,12 @@ export default function LocationPanel({ report, onClose, onOpenEvent }: Props) {
             <p className="loc-note">Jarak ke titik perkiraan kelurahan, bukan lokasi genangan persisnya.</p>
           )}
         </section>
+      )}
+
+      {report.kelurahan && (
+        <a className="dt-page-link" href={`/${cityId}/kelurahan/${slugify(report.kelurahan.name)}`}>
+          Riwayat lengkap {report.kelurahan.name} <span aria-hidden="true">→</span>
+        </a>
       )}
 
       <p className="dt-foot">

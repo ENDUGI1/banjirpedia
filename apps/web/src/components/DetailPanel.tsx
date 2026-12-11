@@ -10,9 +10,11 @@ import {
 import { formatDateID } from "../lib/format";
 import type { EventRain } from "../lib/rainfall";
 import LeaderRow from "./ui/LeaderRow";
+import { slugify } from "../lib/slug";
 import "./DetailPanel.css";
 
 interface Props {
+  cityId: string;
   event: FloodEvent;
   allEvents: readonly FloodEvent[];
   /** Rain (ERA5) on the day and the three days to it; null if unknown. */
@@ -26,7 +28,7 @@ interface Props {
 const RECENT_LIMIT = 5;
 
 /** One flood record, then the kelurahan's whole history behind it. */
-export default function DetailPanel({ event, allEvents, rain, fromYear, toYear, onClose, onSelect }: Props) {
+export default function DetailPanel({ cityId, event, allEvents, rain, fromYear, toYear, onClose, onSelect }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const history = useMemo(
     () => kelurahanHistory(allEvents, event.kelurahan, fromYear, toYear),
@@ -134,6 +136,10 @@ export default function DetailPanel({ event, allEvents, rain, fromYear, toYear, 
           ))}
         </ul>
       </section>
+
+      <a className="dt-page-link" href={`/${cityId}/kelurahan/${slugify(event.kelurahan)}`}>
+        Halaman lengkap {event.kelurahan} <span aria-hidden="true">→</span>
+      </a>
 
       <p className="dt-foot">
         {event.precision === "titik"

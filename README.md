@@ -31,6 +31,7 @@ Banjirpedia turns years of scattered disaster records and elevation data into a 
 - **Batas kelurahan** — the 59 real kelurahan boundaries from OpenStreetMap.
 - **Cek lokasi** — use GPS or tap the map: get the kelurahan, the estimated zone at that exact point, the kelurahan's flood record and the nearest recorded flood, plus a plain-language reading of what that does and doesn't mean. Computed in the browser; the location is never sent anywhere. Built for students looking for a kos and families looking at a house.
 - **Paling sering tercatat** — kelurahan ranked by recorded events, one click to the latest.
+- **A page per kelurahan** (`/samarinda/kelurahan/lempake`, 59 pages + an index) — full sourced history, share of land in each estimated zone, and a mini-map rendered at build time as plain SVG: fast, no JavaScript, and findable by search engines for "banjir <kelurahan>".
 - **Shareable links** — the selected event, checked location, time window and layers live in the URL (`?e=…&p=…&t=2023-01.2024-12&off=hazard`).
 - **Lini Masa** — a timeline of events per month over the monthly rainfall curve (Open-Meteo / ERA5). Drag the window or press *Putar* to sweep through the years; the points filter in real time.
 - **Hujan Saat Ini** — current weather per kelurahan from the BMKG forecast API, refreshed every 30 minutes, shown as an intensity badge and a subtle map tint.

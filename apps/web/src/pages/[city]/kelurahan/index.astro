@@ -1,0 +1,96 @@
+---
+import Base from "../../../layouts/Base.astro";
+import Header from "../../../components/Header.astro";
+import AboutPanel from "../../../components/AboutPanel.tsx";
+import { listCities } from "../../../lib/cities";
+import type { CityConfig } from "../../../lib/cities/types";
+import { kelurahanHistory, monthIndexNow } from "../../../lib/events";
+import { formatDateID } from "../../../lib/format";
+import { loadCityData, type CityData } from "../../../lib/server/cityData";
+import { slugify } from "../../../lib/slug";
+import "../../../styles/page.css";
+
+export function getStaticPaths() {
+  return listCities().flatMap((city) => {
+    const data = city.status === "live" ? loadCityData(city) : null;
+    return data ? [{ params: { city: city.id }, props: { city, data } }] : [];
+  });
+}
+
+interface Props {
+  city: CityConfig;
+  data: CityData;
+}
+const { city, data } = Astro.props;
+
+const thisYear = Math.floor(monthIndexNow() / 12);
+const all = data.events.features.map((f) => f.properties);
+const rows = data.kelurahan.features
+  .map((f) => {
+    const name = f.properties.name;
+    const h = kelurahanHistory(all, name, 2020, thisYear);
+    const s = data.hazardShares[name] ?? {};
+    return {
+      name,
+      kecamatan: f.properties.kecamatan,
+      count: h.events.length,
+      latest: h.latest?.date ?? null,
+      low: (s.tinggi ?? 0) + (s.sedang ?? 0),
+    };
+  })
+  .sort((a, b) => b.count - a.count || b.low - a.low || a.name.localeCompare(b.name));
+const withRecords = rows.filter((r) => r.count > 0).length;
+---
+
+<Base
+  title={`Banjir per kelurahan di ${city.name} · Banjirpedia`}
+  description={`Riwayat banjir dan estimasi zona rawan untuk ${rows.length} kelurahan di ${city.name}, dengan sumber data BPBD dan berita.`}
+>
+  <a href="#konten" class="skip-link">Lompat ke konten</a>
+  <Header currentCityId={city.id}>
+    <AboutPanel slot="badge" client:only="react" cityName={city.name} sources={city.dataSources} />
+  </Header>
+  <main class="page" id="konten" tabindex="-1">
+    <article class="page-inner">
+      <nav class="crumbs" aria-label="Lokasi halaman">
+        <a href={`/${city.id}`}>{city.name}</a><span aria-hidden="true">/</span>
+        <span aria-current="page">Kelurahan</span>
+      </nav>
+      <header class="page-head">
+        <p class="label">Kota {city.name} · {rows.length} kelurahan</p>
+        <h1 class="page-title display">Banjir per kelurahan</h1>
+        <p class="page-lead">
+          <strong>{withRecords}</strong> dari {rows.length} kelurahan punya catatan banjir sejak 2020. Diurutkan dari
+          yang paling sering tercatat. Kolom "tanah rendah" adalah porsi wilayah yang masuk estimasi rawan tinggi–sedang.
+        </p>
+        <div class="page-actions">
+          <a class="btn-line" href={`/${city.id}`}>Buka peta <span aria-hidden="true">→</span></a>
+        </div>
+      </header>
+
+      <section class="page-section">
+        <table class="history">
+          <thead>
+            <tr><th>Kelurahan</th><th>Kecamatan</th><th>Kejadian</th><th>Terakhir</th><th>Tanah rendah</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr>
+                <td class="date"><a href={`/${city.id}/kelurahan/${slugify(r.name)}`}>{r.name}</a></td>
+                <td data-label="Kecamatan">{r.kecamatan}</td>
+                <td data-label="Kejadian" class="num">{r.count}</td>
+                <td data-label="Terakhir">{r.latest ? formatDateID(r.latest) : "–"}</td>
+                <td data-label="Tanah rendah" class="num">{Math.round(r.low * 100)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <p class="caveat">
+        Jumlah kejadian adalah jumlah catatan, bukan frekuensi banjir sebenarnya: 2023–2024 berasal dari rekap lengkap BPBD,
+        tahun lain hanya kejadian besar yang diberitakan.
+      </p>
+    </article>
+  </main>
+</Base>

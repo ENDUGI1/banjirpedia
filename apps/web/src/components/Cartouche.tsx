@@ -128,6 +128,9 @@ export default function Cartouche({
               ))}
             </ol>
             <p className="ct-caveat ct-rank-note">Jumlah catatan, bukan frekuensi sebenarnya — 2023–2024 paling lengkap.</p>
+            <a className="ct-all-link" href={`/${city.id}/kelurahan`}>
+              Lihat semua kelurahan <span aria-hidden="true">→</span>
+            </a>
           </section>
         )}
 
