@@ -1,0 +1,56 @@
+.loc-reading {
+  margin-top: 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.loc-zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.loc-swatch {
+  width: 14px;
+  height: 10px;
+  border: 1px solid rgba(74, 168, 192, 0.8);
+}
+.loc-nearest {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.loc-nearest:hover {
+  color: var(--text);
+}
+.loc-distance {
+  flex-shrink: 0;
+  min-width: 58px;
+  font-size: 15px;
+  color: var(--text);
+}
+.loc-open {
+  margin-left: auto;
+  color: var(--water);
+}
+.loc-note {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--silt-dim);
+}
+
+/* Crosshair marker for the checked location. */
+.probe-marker {
+  color: var(--text);
+  filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 4px var(--ink));
+  pointer-events: none;
+}

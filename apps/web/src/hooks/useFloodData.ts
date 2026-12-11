@@ -1,11 +1,10 @@
-import type { GeoJSONSourceSpecification } from "maplibre-gl";
 import { useMemo } from "react";
 import type { CityConfig } from "../lib/cities/types";
 import type { EventCollection, FloodEvent } from "../lib/events";
+import type { AreaCollection } from "../lib/geo";
+import type { HazardProps, KelurahanProps } from "../lib/locationReport";
 import type { RainfallData } from "../lib/rainfall";
 import { useJson } from "./useJson";
-
-type GeoData = GeoJSONSourceSpecification["data"];
 
 const EMPTY: EventCollection = { type: "FeatureCollection", features: [] };
 
@@ -14,8 +13,8 @@ export interface FloodData {
   collection: EventCollection | null;
   events: FloodEvent[];
   /** Optional layers are null when absent or failed — the events still render. */
-  hazard: GeoData | null;
-  kelurahan: GeoData | null;
+  hazard: AreaCollection<HazardProps> | null;
+  kelurahan: AreaCollection<KelurahanProps> | null;
   rainfall: RainfallData | null;
   /** True once every requested dataset has either loaded or failed. */
   settled: boolean;
@@ -25,8 +24,8 @@ const dataUrl = (path?: string) => (path ? `/data/${path}` : null);
 
 export function useFloodData(city: CityConfig): FloodData {
   const events = useJson<EventCollection>(dataUrl(city.layers.events));
-  const hazard = useJson<GeoData>(dataUrl(city.layers.hazard));
-  const kelurahan = useJson<GeoData>(dataUrl(city.layers.kelurahan));
+  const hazard = useJson<AreaCollection<HazardProps>>(dataUrl(city.layers.hazard));
+  const kelurahan = useJson<AreaCollection<KelurahanProps>>(dataUrl(city.layers.kelurahan));
   const rainfall = useJson<RainfallData>(dataUrl(city.layers.rainfall));
 
   return useMemo(() => {

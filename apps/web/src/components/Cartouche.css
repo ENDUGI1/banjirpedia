@@ -13,21 +13,22 @@
 }
 
 .ct-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  position: relative;
+}
+.ct-head .label {
+  padding-right: 36px; /* room for the collapse button; the title below gets full width */
 }
 .ct-title {
   margin-top: 6px;
-  font-size: 40px;
+  font-size: 34px;
   color: var(--text);
 }
 .ct-collapse {
-  flex-shrink: 0;
+  position: absolute;
+  top: -4px;
+  right: -4px;
   width: 30px;
   height: 30px;
-  margin: -4px -4px 0 0;
 }
 .ct-collapse svg {
   transition: transform var(--t-base) var(--ease);
@@ -79,6 +80,93 @@
   font-size: 10.5px;
   line-height: 1.25;
   color: var(--silt);
+}
+
+.ct-check-loc {
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.ct-check-q {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-size: 15px;
+  font-weight: 700;
+}
+.ct-check-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 9px;
+}
+.ct-action {
+  flex: 1;
+  width: auto;
+  height: 34px;
+  padding: 0 10px;
+  display: inline-flex;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.ct-action[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--silt);
+  border-color: var(--silt);
+}
+.ct-check-status {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--silt);
+}
+
+.ct-rank {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ct-rank ol {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.ct-rank button {
+  display: grid;
+  grid-template-columns: 1fr 70px 22px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.ct-rank button:hover {
+  color: var(--text);
+}
+.ct-rank-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ct-rank-bar {
+  height: 4px;
+  background: var(--line);
+}
+.ct-rank-bar span {
+  display: block;
+  height: 100%;
+  background: var(--silt);
+}
+.ct-rank .num {
+  text-align: right;
+  color: var(--text);
+}
+.ct-rank-note {
+  margin-left: 0;
 }
 
 .ct-body[hidden] {
@@ -276,5 +364,15 @@
   }
   .ct-stat-value {
     font-size: 17px;
+  }
+  .ct-check-loc {
+    margin-top: 10px;
+    padding: 9px;
+  }
+  .ct-check-q {
+    display: none;
+  }
+  .ct-check-actions {
+    margin-top: 0;
   }
 }

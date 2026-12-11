@@ -13,3 +13,23 @@
 .map-root .maplibregl-ctrl-scale { background: transparent; border-color: var(--silt); color: var(--silt); font: 10px var(--font-mono); }
 .map-root .maplibregl-ctrl-attrib { background: var(--ink-raised); color: var(--text-dim); font-size: 10px; }
 .map-root .maplibregl-ctrl-attrib a { color: var(--silt); }
+
+/* Live cursor readout beside the scale bar — the chart's instrument line. */
+.coord-readout {
+  position: absolute;
+  z-index: 15;
+  left: calc(var(--gutter) + var(--band) + 132px);
+  bottom: calc(var(--gutter) + var(--band) + var(--timeline-h) + 14px);
+  margin: 0;
+  padding: 2px 6px;
+  background: var(--ink-raised);
+  font-size: 10.5px;
+  color: var(--silt);
+  pointer-events: none;
+  white-space: nowrap;
+}
+@media (max-width: 720px), (hover: none) {
+  .coord-readout {
+    display: none;
+  }
+}

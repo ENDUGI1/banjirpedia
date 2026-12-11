@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { riskProfileOf } from "../lib/cities";
 import type { CityConfig } from "../lib/cities/types";
-import { RECENCY_META, RECENCY_ORDER, type EventSummary } from "../lib/events";
+import { RECENCY_META, RECENCY_ORDER, type EventSummary, type KelurahanRank } from "../lib/events";
 import { HAZARD_OPACITY, type LayerGroup } from "../lib/map/layers";
 import { INTENSITY_META } from "../lib/weather/meta";
 import type { WeatherState } from "../lib/weather/types";
@@ -16,6 +16,13 @@ interface Props {
   hasHazard: boolean;
   hasKelurahan: boolean;
   degraded: boolean;
+  ranking: KelurahanRank[];
+  onOpenEvent: (id: string) => void;
+  /** Location check: GPS, or pick a point on the map. */
+  onLocate: () => void;
+  onPick: () => void;
+  picking: boolean;
+  locateStatus: string | null;
 }
 
 const startsOpen = () =>
@@ -31,6 +38,12 @@ export default function Cartouche({
   hasHazard,
   hasKelurahan,
   degraded,
+  ranking,
+  onOpenEvent,
+  onLocate,
+  onPick,
+  picking,
+  locateStatus,
 }: Props) {
   const [open, setOpen] = useState(startsOpen);
   const bodyId = useId();
@@ -68,8 +81,55 @@ export default function Cartouche({
         <Stat value={summary.fromYear ?? "–"} unit="data sejak" />
       </dl>
 
+      <section className="ct-check-loc" aria-label="Cek lokasi">
+        <p className="ct-check-q">Seberapa rawan lokasimu?</p>
+        <div className="ct-check-actions">
+          <button className="btn-square ct-action" onClick={onLocate}>
+            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              <path d="M8 1v3M8 12v3M1 8h3M12 8h3" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
+            Lokasi saya
+          </button>
+          <button className="btn-square ct-action" onClick={onPick} aria-pressed={picking}>
+            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 15s5-4.6 5-8.5A5 5 0 0 0 3 6.5C3 10.4 8 15 8 15z" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              <circle cx="8" cy="6.5" r="1.6" fill="currentColor" />
+            </svg>
+            {picking ? "Klik di peta…" : "Pilih di peta"}
+          </button>
+        </div>
+        {locateStatus && (
+          <p className="ct-check-status" role="status">
+            {locateStatus}
+          </p>
+        )}
+      </section>
+
       <div id={bodyId} className="ct-body" hidden={!open}>
         <WeatherLine weather={weather} />
+
+        {ranking.length > 0 && (
+          <section className="ct-rank" aria-labelledby={`${bodyId}-rank`}>
+            <h2 id={`${bodyId}-rank`} className="label">
+              Paling sering tercatat
+            </h2>
+            <ol>
+              {ranking.map((r) => (
+                <li key={r.kelurahan}>
+                  <button onClick={() => onOpenEvent(r.latest.id)}>
+                    <span className="ct-rank-name">{r.kelurahan}</span>
+                    <span className="ct-rank-bar" aria-hidden="true">
+                      <span style={{ width: `${(r.events / ranking[0]!.events) * 100}%` }} />
+                    </span>
+                    <span className="num">{r.events}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className="ct-caveat ct-rank-note">Jumlah catatan, bukan frekuensi sebenarnya — 2023–2024 paling lengkap.</p>
+          </section>
+        )}
 
         <fieldset className="ct-legend">
           <legend className="label">Legenda</legend>

@@ -165,3 +165,28 @@ export function summarizeEvents(events: readonly FloodEvent[]): EventSummary {
     toYear: Math.max(...years),
   };
 }
+
+export interface KelurahanRank {
+  kelurahan: string;
+  kecamatan: string;
+  events: number;
+  /** Newest location in this kelurahan — what a click on the row opens. */
+  latest: FloodEvent;
+}
+
+/** Kelurahan ordered by distinct recorded events (ties: most recent first). */
+export function rankKelurahan(all: readonly FloodEvent[], limit = 5): KelurahanRank[] {
+  const groups = new Map<string, { ids: Set<string>; latest: FloodEvent }>();
+  for (const e of all) {
+    const g = groups.get(e.kelurahan);
+    if (!g) groups.set(e.kelurahan, { ids: new Set([e.event_id]), latest: e });
+    else {
+      g.ids.add(e.event_id);
+      if (e.date > g.latest.date) g.latest = e;
+    }
+  }
+  return [...groups.entries()]
+    .map(([kelurahan, g]) => ({ kelurahan, kecamatan: g.latest.kecamatan, events: g.ids.size, latest: g.latest }))
+    .sort((a, b) => b.events - a.events || b.latest.date.localeCompare(a.latest.date))
+    .slice(0, limit);
+}

@@ -10,14 +10,14 @@ interface Options {
   styleReady: boolean;
   data: FloodData;
   nowYm: number;
-  /** Called with the clicked event's id, or null for a click on empty map. */
-  onSelect: (id: string | null) => void;
+  /** Every map click: the event under the cursor (or null) and where it landed. */
+  onMapClick: (click: { id: string | null; lngLat: [number, number] }) => void;
 }
 
 /** Puts the flood layers on the map once style + data are both ready. */
-export function useDataLayers({ map, styleReady, data, nowYm, onSelect }: Options): boolean {
+export function useDataLayers({ map, styleReady, data, nowYm, onMapClick }: Options): boolean {
   const [ready, setReady] = useState(false);
-  const onSelectRef = useLatest(onSelect);
+  const onClickRef = useLatest(onMapClick);
 
   useEffect(() => {
     if (!map || !styleReady || !data.settled || !data.collection) return;
@@ -34,13 +34,13 @@ export function useDataLayers({ map, styleReady, data, nowYm, onSelect }: Option
       const hit = map.getLayer(LAYER.events)
         ? map.queryRenderedFeatures(e.point, { layers: [LAYER.events] })[0]
         : undefined;
-      onSelectRef.current(hit ? String(hit.properties.id) : null);
+      onClickRef.current({ id: hit ? String(hit.properties.id) : null, lngLat: [e.lngLat.lng, e.lngLat.lat] });
     };
     map.on("click", onClick);
     return () => {
       map.off("click", onClick);
     };
-  }, [map, onSelectRef]);
+  }, [map, onClickRef]);
 
   return ready;
 }

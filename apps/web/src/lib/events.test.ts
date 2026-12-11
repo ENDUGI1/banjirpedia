@@ -4,6 +4,7 @@ import {
   depthLabel,
   kelurahanHistory,
   monthIndexNow,
+  rankKelurahan,
   recencyOf,
   summarizeEvents,
   toMonthIndex,
@@ -123,5 +124,21 @@ describe("summarizeEvents", () => {
         ev("2025-01-01", "A", { event_id: "e2" }),
       ]),
     ).toEqual({ events: 2, locations: 3, kelurahan: 2, fromYear: 2020, toYear: 2025 });
+  });
+});
+
+
+describe("rankKelurahan", () => {
+  it("orders by distinct events, then recency, and links the newest location", () => {
+    const rows = [
+      ev("2023-01-01", "A", { event_id: "a1" }),
+      ev("2023-01-01", "A", { event_id: "a1" }), // same event twice
+      ev("2024-05-01", "A", { event_id: "a2" }),
+      ev("2022-01-01", "B", { event_id: "b1" }),
+      ev("2025-01-01", "C", { event_id: "c1" }),
+    ];
+    const ranked = rankKelurahan(rows, 3);
+    expect(ranked.map((r) => [r.kelurahan, r.events])).toEqual([["A", 2], ["C", 1], ["B", 1]]);
+    expect(ranked[0]?.latest.date).toBe("2024-05-01");
   });
 });

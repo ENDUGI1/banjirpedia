@@ -56,3 +56,16 @@ export function highlightEvent(map: MapLibreMap, id: string | null, kelurahan: s
   if (map.getLayer(LAYER.selected)) map.setFilter(LAYER.selected, selectedFilter(id));
   if (map.getLayer(LAYER.kelurahanFocus)) map.setFilter(LAYER.kelurahanFocus, kelurahanFilter(kelurahan));
 }
+
+/** Bring a point into view; never zooms out, and respects reduced motion. */
+export function focusPoint(map: MapLibreMap, center: [number, number], minZoom = 13): void {
+  const zoom = Math.max(map.getZoom(), minZoom);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) map.jumpTo({ center, zoom });
+  else map.easeTo({ center, zoom, duration: 700 });
+}
+
+export type MapCursor = "crosshair" | "pointer" | "";
+
+export function setCursor(map: MapLibreMap, cursor: MapCursor): void {
+  map.getCanvas().style.cursor = cursor;
+}

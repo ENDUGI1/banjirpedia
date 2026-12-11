@@ -8,7 +8,7 @@ export interface PointerState {
   hoveredId: string | null;
 }
 
-/** Cursor position + hovered event, throttled to one update per frame. */
+/** Cursor position + hovered event, throttled to one update per frame. Read-only: no side effects. */
 export function usePointer(map: MapLibreMap | null): PointerState {
   const [state, setState] = useState<PointerState>({ lngLat: null, hoveredId: null });
 
@@ -23,9 +23,7 @@ export function usePointer(map: MapLibreMap | null): PointerState {
       const hit = map.getLayer(LAYER.events)
         ? map.queryRenderedFeatures(last.point, { layers: [LAYER.events] })[0]
         : undefined;
-      const hoveredId = hit ? String(hit.properties.id) : null;
-      map.getCanvas().style.cursor = hoveredId ? "pointer" : "";
-      setState({ lngLat: [last.lngLat.lng, last.lngLat.lat], hoveredId });
+      setState({ lngLat: [last.lngLat.lng, last.lngLat.lat], hoveredId: hit ? String(hit.properties.id) : null });
     };
     const onMove = (e: MapMouseEvent) => {
       last = e;

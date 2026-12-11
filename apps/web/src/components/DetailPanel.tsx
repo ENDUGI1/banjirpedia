@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   depthLabel,
   KIND_LABEL,
@@ -9,6 +9,7 @@ import {
 } from "../lib/events";
 import { formatDateID } from "../lib/format";
 import type { EventRain } from "../lib/rainfall";
+import LeaderRow from "./ui/LeaderRow";
 import "./DetailPanel.css";
 
 interface Props {
@@ -58,28 +59,28 @@ export default function DetailPanel({ event, allEvents, rain, fromYear, toYear, 
       </header>
 
       <dl className="dt-rows">
-        <Row term="Tanggal">{formatDateID(event.date)}</Row>
-        <Row term="Jenis">{KIND_LABEL[event.kind]}</Row>
-        {event.place && <Row term="Lokasi">{event.place}</Row>}
-        <Row term="Tinggi air">
+        <LeaderRow term="Tanggal">{formatDateID(event.date)}</LeaderRow>
+        <LeaderRow term="Jenis">{KIND_LABEL[event.kind]}</LeaderRow>
+        {event.place && <LeaderRow term="Lokasi">{event.place}</LeaderRow>}
+        <LeaderRow term="Tinggi air">
           {depthLabel(event) ? <span className="num">{depthLabel(event)}</span> : <em>tidak tercatat</em>}
-        </Row>
-        {event.affected && <Row term="Terdampak">{event.affected}</Row>}
-        {event.event_total && <Row term="Total kejadian">{event.event_total}</Row>}
+        </LeaderRow>
+        {event.affected && <LeaderRow term="Terdampak">{event.affected}</LeaderRow>}
+        {event.event_total && <LeaderRow term="Total kejadian">{event.event_total}</LeaderRow>}
         {rain && (
-          <Row term="Hujan">
+          <LeaderRow term="Hujan">
             <span className="num">
               {rain.day_mm} mm · {rain.three_day_mm} mm/3 hari
             </span>
-          </Row>
+          </LeaderRow>
         )}
-        <Row term="Umur data">
+        <LeaderRow term="Umur data">
           <span className="dt-recency" style={{ ["--accent" as string]: recency.color }}>
             {recency.label}
           </span>
-        </Row>
-        <Row term="Presisi">{event.precision === "titik" ? "koordinat BPBD" : "area kelurahan"}</Row>
-        <Row term="Sumber">
+        </LeaderRow>
+        <LeaderRow term="Presisi">{event.precision === "titik" ? "koordinat BPBD" : "area kelurahan"}</LeaderRow>
+        <LeaderRow term="Sumber">
           {event.source_url ? (
             <a href={event.source_url} target="_blank" rel="noopener noreferrer">
               {event.source}
@@ -88,7 +89,7 @@ export default function DetailPanel({ event, allEvents, rain, fromYear, toYear, 
           ) : (
             event.source
           )}
-        </Row>
+        </LeaderRow>
       </dl>
 
       {event.note && <p className="dt-note">“{event.note}”</p>}
@@ -144,15 +145,6 @@ export default function DetailPanel({ event, allEvents, rain, fromYear, toYear, 
   );
 }
 
-function Row({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="dt-row">
-      <dt>{term}</dt>
-      <span className="dt-leader" aria-hidden="true" />
-      <dd>{children}</dd>
-    </div>
-  );
-}
 
 function Figure({ value, unit }: { value: number | string; unit: string }) {
   return (

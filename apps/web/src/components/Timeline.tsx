@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RECENCY_META, type MonthBin } from "../lib/events";
 import { labelYm } from "../lib/format";
+import { useLatest } from "../hooks/useLatest";
 import "./Timeline.css";
 
 interface Props {
@@ -10,7 +11,12 @@ interface Props {
   minYm: number;
   maxYm: number;
   ready: boolean;
+  /** Live window changes (every frame while dragging/playing) — drives the map filter. */
   onRange: (startYm: number, endYm: number) => void;
+  /** Settled window changes (drag end, key press, play stop) — e.g. for the URL. */
+  onCommit?: (startYm: number, endYm: number) => void;
+  /** Window to open on (e.g. from a shared link); skips the intro sweep. */
+  initialRange?: [number, number] | null;
 }
 
 const SWEEP_MS = 900;
@@ -23,7 +29,7 @@ type Handle = "start" | "end";
  * Signature element. Drag positions live in refs and go straight to the DOM +
  * map filter — never through React state per frame — so scrubbing stays 60 fps.
  */
-export default function Timeline({ bins, rain, minYm, maxYm, ready, onRange }: Props) {
+export default function Timeline({ bins, rain, minYm, maxYm, ready, onRange, onCommit, initialRange }: Props) {
   const n = maxYm - minYm + 1;
   const maxCount = useMemo(() => Math.max(1, ...bins.map((b) => b.count)), [bins]);
   const prefix = useMemo(() => {
@@ -72,7 +78,13 @@ export default function Timeline({ bins, rain, minYm, maxYm, ready, onRange }: P
     [pct, minYm, countIn, onRange],
   );
 
-  const commit = useCallback(() => setRange([startRef.current, endRef.current]), []);
+  const onCommitRef = useLatest(onCommit);
+  const initialRangeRef = useRef(initialRange);
+
+  const commit = useCallback(() => {
+    setRange([startRef.current, endRef.current]);
+    onCommitRef.current?.(startRef.current, endRef.current);
+  }, [onCommitRef]);
 
   const stopPlaying = useCallback(() => {
     if (playTimer.current !== null) window.clearInterval(playTimer.current);
@@ -85,6 +97,13 @@ export default function Timeline({ bins, rain, minYm, maxYm, ready, onRange }: P
   // Load orchestration: events appear oldest → newest, then settle on full range.
   useEffect(() => {
     if (!ready) return;
+    const initial = initialRangeRef.current;
+    if (initial) {
+      const start = clamp(initial[0], minYm, maxYm);
+      paint(start, clamp(initial[1], start, maxYm));
+      commit();
+      return;
+    }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       paint(minYm, maxYm);
       commit();
