@@ -1,20 +1,36 @@
 # Banjirpedia data pipeline
 
-Turns messy government data into the static GeoJSON the web app serves. Reproducible: `make all` regenerates the same files anyone can commit.
+Turns open data into the static files the web app serves. Every source is free; every
+flood record is traceable to a document. Runs in its own virtualenv.
 
 ```bash
-pip install -r requirements.txt
-make all          # events + hazard
-make events       # 01 fetch DIBI  → 02 clean → events.geojson
-make hazard       # 03 DEMNAS + rivers → hazard.geojson
+make install   # pipeline/.venv + requirements (never the global Python)
+make all       # geography → events → hazard → rainfall
+make bpbd      # re-extract BPBD PDF rows (evidence for manual curation)
 ```
 
-Outputs are written to `../apps/web/public/data/<city>/` (served statically, committed to git). Raw downloads live in `data/raw/` and are gitignored.
-
-| Step | Script | In | Out |
+| Step | Script | Source | Output |
 |---|---|---|---|
-| 01 | `01_fetch_dibi.py` | DIBI BNPB (live, best-effort) | `data/raw/dibi_samarinda.json` |
-| 02 | `02_clean_events.py` | seed CSV + raw | `events.geojson` |
-| 03 | `03_hazard_zones.py` | river lines (+ DEMNAS if present) | `hazard.geojson` |
+| 00 | `00_fetch_osm.py` | OpenStreetMap (Overpass) | `kelurahan.geojson`, `data/processed/rivers.geojson` |
+| 01 | `01_extract_bpbd.py` | BPBD Kota Samarinda recap PDFs | `data/extracted/bpbd_flood_rows.csv` |
+| 02 | `02_build_events.py` | `data/seed/samarinda_events.csv` | `events.geojson` |
+| 03 | `03_hazard_zones.py` | Copernicus GLO-30 DEM + water mask | `hazard.geojson` |
+| 04 | `04_rainfall.py` | Open-Meteo archive (ERA5) | `rainfall.json` |
 
-**Honesty:** every event point is geocoded to its kelurahan centroid and flagged `precision: "kelurahan"`. Hazard bands are a proximity/elevation **heuristic** (`method` field), never presented as an official forecast. See the root README's *Data limitations*.
+Outputs land in `../apps/web/public/data/samarinda/` and are committed. Downloads are
+cached in `data/raw/` (gitignored).
+
+## Adding or correcting an event
+
+1. Find it in a source: a BPBD recap row (`data/extracted/bpbd_flood_rows.csv`) or a news article.
+2. Add one row per location to `data/seed/samarinda_events.csv`. Give `lat,lon` only if the
+   source does (BPBD often does); otherwise give the `kelurahan` exactly as OSM spells it.
+3. `make events` — the builder rejects unknown kelurahan, points outside the city, rows
+   without a source URL, and coordinates that contradict the stated kelurahan.
+
+## Honesty rules the code enforces
+
+* A point is `precision: "titik"` only when the source gave coordinates; otherwise it is
+  `"kelurahan"`, and the UI draws it hollow and outlines the whole kelurahan.
+* Hazard zones are a HAND heuristic and report their own hit rate against BPBD's GPS
+  flood points (`metadata.validation` in `hazard.geojson`).

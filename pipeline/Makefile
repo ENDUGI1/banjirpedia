@@ -1,25 +1,39 @@
 # Banjirpedia data pipeline — reproducible with `make all`.
-# Raw inputs are re-fetchable and gitignored; processed GeoJSON is committed
-# into apps/web/public/data and served statically.
+# Everything runs inside pipeline/.venv; nothing touches the global Python.
+# Downloads are cached in data/raw (gitignored); outputs land in
+# apps/web/public/data/samarinda and are committed.
 
-PYTHON ?= python
-SRC := src
+VENV   := .venv
+PYTHON := $(if $(wildcard $(VENV)/Scripts/python.exe),$(VENV)/Scripts/python,$(VENV)/bin/python)
+SRC    := src
 
-.PHONY: all events hazard install clean
+.PHONY: all install geography bpbd events hazard rainfall clean
 
-all: events hazard
+all: geography events hazard rainfall
 
 install:
+	python -m venv $(VENV)
 	$(PYTHON) -m pip install -r requirements.txt
 
-# Steps 01–02: historical flood points → events.geojson
-events:
-	$(PYTHON) $(SRC)/01_fetch_dibi.py
-	$(PYTHON) $(SRC)/02_clean_events.py
+# 00 — kelurahan boundaries + rivers (OpenStreetMap)
+geography:
+	$(PYTHON) $(SRC)/00_fetch_osm.py
 
-# Step 03: DEMNAS elevation heuristic → hazard.geojson
-hazard:
+# 01 — re-extract flood rows from BPBD's PDFs (evidence for manual curation)
+bpbd:
+	$(PYTHON) $(SRC)/01_extract_bpbd.py
+
+# 02 — curated, sourced events → events.geojson
+events: geography
+	$(PYTHON) $(SRC)/02_build_events.py
+
+# 03 — HAND hazard zones (Copernicus DEM + OSM rivers)
+hazard: events
 	$(PYTHON) $(SRC)/03_hazard_zones.py
+
+# 04 — rainfall history (Open-Meteo / ERA5)
+rainfall: events
+	$(PYTHON) $(SRC)/04_rainfall.py
 
 clean:
 	rm -rf data/raw/*

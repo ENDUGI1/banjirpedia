@@ -1,170 +1,155 @@
 #!/usr/bin/env python3
 """
-03 — Estimate flood-hazard zones for Samarinda.
+03 — Flood-prone zones from real terrain: HAND (Height Above Nearest Drainage).
 
-Heuristic (NOT a hydrological model): low-lying ground near the rivers floods
-first. Two ingredients:
+A heuristic, not a hydrological model. For every ~30 m cell we ask: how far above
+the river it drains toward does this ground sit? Low HAND close to a river is where
+water arrives first when the Karang Mumus or Mahakam rise.
 
-  1. Proximity to the Karang Mumus and Mahakam channels  (shapely buffers)
-  2. Low elevation from DEMNAS ~8 m DEM                  (rasterio, optional)
+Inputs (all free/open):
+  * Copernicus GLO-30 DEM + its water-body mask (ESA, via the AWS open-data bucket)
+  * river centrelines from OpenStreetMap (step 00)
+  * Samarinda kelurahan boundaries (step 00), to clip the result
 
-If a DEMNAS GeoTIFF is present at data/raw/demnas_samarinda.tif AND rasterio is
-installed, we refine the proximity bands by dropping high ground (keeps only
-cells below an elevation threshold). Otherwise we ship the proximity-only bands
-and label them honestly (`method: "proximity_only"`) so the UI legend and README
-never imply a precision the data doesn't have.
+Caveat: GLO-30 is a *surface* model (roofs, canopy). A 5×5 minimum filter pulls it
+toward the ground, but dense urban blocks still read a few metres high.
 
-Output:
-  ../apps/web/public/data/samarinda/hazard.geojson
-
-Usage:  python src/03_hazard_zones.py
+Output: ../apps/web/public/data/samarinda/hazard.geojson
+Also reports how many recorded flood locations fall inside each band — the honest
+check of whether the heuristic means anything.
 """
 
 from __future__ import annotations
 
-import json
 import math
-import sys
-from pathlib import Path
 
-from shapely.geometry import LineString, mapping
+import numpy as np
+import rasterio
+from rasterio.features import rasterize, shapes, sieve
+from rasterio.windows import from_bounds
+from scipy.ndimage import distance_transform_edt, minimum_filter
+from shapely.geometry import Point, mapping, shape
 from shapely.ops import unary_union
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
+from common import PROCESSED, RAW, WEB_DATA, fetch, log, read_json, round_coords, utf8_stdout, write_json
 
-ROOT = Path(__file__).resolve().parents[1]
-DEM = ROOT / "data" / "raw" / "demnas_samarinda.tif"
-OUT = ROOT.parent / "apps" / "web" / "public" / "data" / "samarinda" / "hazard.geojson"
+TILE = "Copernicus_DSM_COG_10_S01_00_E117_00_DEM"
+BUCKET = f"https://copernicus-dem-30m.s3.amazonaws.com/{TILE}"
+DEM_URL = f"{BUCKET}/{TILE}.tif"
+WBM_URL = f"{BUCKET}/AUXFILES/{TILE.replace('_DEM', '_WBM')}.tif"
 
-# Local equirectangular origin (Samarinda) so shapely can buffer in metres.
-LNG0, LAT0 = 117.15, -0.49
-M_PER_DEG_LAT = 110_540.0
-M_PER_DEG_LNG = 111_320.0 * math.cos(math.radians(LAT0))
-
-# Approximate river centrelines (lng, lat), north→south / west→east.
-KARANG_MUMUS = [
-    (117.1735, -0.4285), (117.1712, -0.4455), (117.1700, -0.4622),
-    (117.1640, -0.4740), (117.1562, -0.4861), (117.1508, -0.4942),
-    (117.1560, -0.5010), (117.1568, -0.5035),
-]
-MAHAKAM = [
-    (117.0850, -0.5080), (117.1080, -0.5090), (117.1330, -0.5060),
-    (117.1568, -0.5035), (117.1800, -0.5000), (117.2050, -0.4980),
-]
-
-# Elevation threshold (m) for the "low-lying" mask when a DEM is available.
-LOW_ELEV_M = 12.0
+# (level, score, max HAND metres, max distance to drainage metres) — most severe first.
+BANDS = (
+    ("tinggi", 3, 2.0, 700),
+    ("sedang", 2, 4.0, 1300),
+    ("rendah", 1, 7.0, 2000),
+)
+MIN_PATCH_CELLS = 40  # ≈ 3.5 ha; smaller specks are DEM noise
+SIMPLIFY_DEG = 0.0003
+WBM_RIVER = 3  # Copernicus water-body mask: 1 ocean, 2 lake, 3 river
 
 
-def to_m(lng: float, lat: float) -> tuple[float, float]:
-    return ((lng - LNG0) * M_PER_DEG_LNG, (lat - LAT0) * M_PER_DEG_LAT)
+def read_window(path, bounds):
+    with rasterio.open(path) as src:
+        window = from_bounds(*bounds, transform=src.transform).round_offsets().round_lengths()
+        return src.read(1, window=window), src.window_transform(window)
 
 
-def to_deg_geom(geom_m):
-    """Map a metre-space geometry back to lng/lat coordinates."""
-
-    def inv(x: float, y: float) -> tuple[float, float]:
-        return (LNG0 + x / M_PER_DEG_LNG, LAT0 + y / M_PER_DEG_LAT)
-
-    gj = mapping(geom_m)
-
-    def walk(coords):
-        if isinstance(coords[0], (float, int)):
-            return list(inv(coords[0], coords[1]))
-        return [walk(c) for c in coords]
-
-    gj["coordinates"] = walk(gj["coordinates"])
-    return gj
-
-
-def _refine_with_dem(bands):
-    """Trim bands to low-elevation ground using DEMNAS, if available."""
-    if not DEM.exists():
-        return bands, "proximity_only"
-    try:
-        import numpy as np
-        import rasterio
-        from rasterio.features import shapes
-        from shapely.geometry import shape
-    except ImportError:
-        print("[03] DEM present but rasterio not installed — shipping proximity_only.")
-        return bands, "proximity_only"
-
-    with rasterio.open(DEM) as src:
-        elev = src.read(1)
-        mask = (elev > 0) & (elev <= LOW_ELEV_M)
-        low_polys = [
-            shape(geom)
-            for geom, val in shapes(mask.astype("uint8"), mask=mask, transform=src.transform)
-            if val == 1
-        ]
-    low = unary_union(low_polys)  # in the DEM's CRS (assumed lng/lat DEMNAS)
-    refined = {lvl: geom.intersection(low) for lvl, geom in _bands_in_deg(bands).items()}
-    print(f"[03] Refined hazard bands with DEMNAS (≤{LOW_ELEV_M} m).")
-    return refined, "elevation_and_proximity"
-
-
-def _bands_in_deg(bands_m):
-    # helper so DEM refinement can intersect in lng/lat space
-    from shapely.geometry import shape
-
-    return {lvl: shape(to_deg_geom(geom)) for lvl, geom in bands_m.items()}
+def cell_size_m(transform, lat: float) -> float:
+    dx = abs(transform.a) * 111_320 * math.cos(math.radians(lat))
+    dy = abs(transform.e) * 110_540
+    return (dx + dy) / 2
 
 
 def main() -> int:
-    km = LineString([to_m(*p) for p in KARANG_MUMUS])
-    mh = LineString([to_m(*p) for p in MAHAKAM])
+    utf8_stdout()
+    kel = read_json(WEB_DATA / "kelurahan.geojson")
+    city = unary_union([shape(f["geometry"]) for f in kel["features"]])
+    minx, miny, maxx, maxy = city.bounds
+    bounds = (minx - 0.02, miny - 0.02, maxx + 0.02, maxy + 0.02)
 
-    km_high = km.buffer(250)
-    km_med = km.buffer(700)
-    km_low = km.buffer(1200)
-    mh_med = mh.buffer(350)
+    dem_path = fetch(DEM_URL, RAW / "dem" / DEM_URL.rsplit("/", 1)[-1])
+    wbm_path = fetch(WBM_URL, RAW / "dem" / WBM_URL.rsplit("/", 1)[-1])
+    elev, transform = read_window(dem_path, bounds)
+    wbm, wbm_transform = read_window(wbm_path, bounds)
+    if wbm.shape != elev.shape or not wbm_transform.almost_equals(transform):
+        raise SystemExit("[03] DEM and water mask grids differ; refusing to mix them")
 
-    # Nested bands (subtract inner rings so levels don't overlap).
-    tinggi = km_high
-    sedang = unary_union([km_med, mh_med]).difference(km_high)
-    rendah = km_low.difference(km_med).difference(mh_med)
+    # A DSM sees roofs and canopy; a 5×5 minimum pulls it toward the ground surface.
+    ground = minimum_filter(elev.astype(np.float32), size=5)
 
-    bands_m = {"tinggi": tinggi, "sedang": sedang, "rendah": rendah}
-    bands, method = _refine_with_dem(bands_m)
+    rivers = read_json(PROCESSED / "rivers.geojson")
+    river_cells = rasterize(
+        ((f["geometry"], 1) for f in rivers["features"]),
+        out_shape=elev.shape, transform=transform, all_touched=True, dtype="uint8",
+    ).astype(bool)
+    # Drain only to rivers. Lakes and Samarinda's many flooded mine pits are water
+    # but not drainage — counting them painted half the city "low".
+    water = wbm > 0
+    drainage = river_cells | (wbm == WBM_RIVER)
 
-    features = []
-    score = {"tinggi": 3, "sedang": 2, "rendah": 1}
-    for level in ("rendah", "sedang", "tinggi"):  # low first so high draws on top
-        geom = bands[level]
-        if geom.is_empty:
+    distance_cells, (iy, ix) = distance_transform_edt(~drainage, return_indices=True)
+    hand = ground - ground[iy, ix]
+    distance_m = distance_cells * cell_size_m(transform, (miny + maxy) / 2)
+
+    inside_city = rasterize([(city, 1)], out_shape=elev.shape, transform=transform, dtype="uint8").astype(bool)
+    score = np.zeros(elev.shape, dtype=np.uint8)
+    for _, value, max_hand, max_dist in reversed(BANDS):  # least severe first, overwritten by worse
+        score[(hand <= max_hand) & (distance_m <= max_dist)] = value
+    score[water | ~inside_city] = 0
+    score = sieve(score, size=MIN_PATCH_CELLS)
+
+    polygons: dict[int, list] = {}
+    for geom, value in shapes(score, mask=score > 0, transform=transform):
+        polygons.setdefault(int(value), []).append(shape(geom))
+
+    features, zones = [], {}
+    for level, value, max_hand, max_dist in reversed(BANDS):  # draw order: rendah → tinggi
+        merged = unary_union(polygons.get(value, [])).intersection(city).simplify(SIMPLIFY_DEG)
+        if merged.is_empty:
             continue
-        gj = geom if isinstance(geom, dict) else (
-            to_deg_geom(geom) if method == "proximity_only" else mapping(geom)
-        )
+        zones[level] = merged
+        gj = mapping(merged)
         features.append({
             "type": "Feature",
-            "geometry": gj,
-            "properties": {"level": level, "score": score[level], "method": method},
+            "geometry": {"type": gj["type"], "coordinates": round_coords(gj["coordinates"])},
+            "properties": {"level": level, "score": value, "max_hand_m": max_hand, "max_distance_m": max_dist},
         })
 
-    fc = {
+    # Honest check: do recorded flood locations actually sit in these zones?
+    events = read_json(WEB_DATA / "events.geojson")["features"]
+    points = [Point(f["geometry"]["coordinates"]) for f in events if f["properties"]["precision"] == "titik"]
+    any_zone = unary_union(list(zones.values())) if zones else None
+    inside = sum(1 for p in points if any_zone is not None and any_zone.contains(p))
+    zone_share = (any_zone.area / city.area) if any_zone is not None else 0
+    hit_share = inside / len(points) if points else 0
+    lift = hit_share / zone_share if zone_share else 0  # >1 means better than chance
+
+    write_json(WEB_DATA / "hazard.geojson", {
         "type": "FeatureCollection",
         "metadata": {
-            "city": "samarinda",
-            "method": method,
-            "note": (
-                "Estimasi zona rendah dekat sungai (elevasi + jarak), "
-                "bukan model hidrologi atau prediksi resmi."
-            ),
-            "sources": ["DEMNAS (BIG)"] if method != "proximity_only"
-            else ["Garis sungai OSM/manual (proxy elevasi)"],
-            "low_elev_threshold_m": LOW_ELEV_M,
+            "method": "hand",
+            "dem": "Copernicus GLO-30 (ESA), 5x5 minimum-filtered",
+            "drainage": "OpenStreetMap rivers + Copernicus water-body mask",
+            "note": "Estimasi tanah rendah dekat sungai (HAND), bukan model hidrologi atau prediksi resmi.",
+            "validation": {
+                "gps_flood_points": len(points),
+                "inside_any_zone": inside,
+                "city_area_share": round(zone_share, 3),
+                "lift": round(lift, 2),
+            },
         },
         "features": features,
-    }
+    })
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(fc, ensure_ascii=False), encoding="utf-8")
-    print(f"[03] Wrote {len(features)} hazard bands ({method}) → {OUT.relative_to(ROOT.parent)}")
+    km2 = lambda g: g.area * 111_320 * 110_540 / 1e6  # noqa: E731 — fine near the equator
+    for level in ("tinggi", "sedang", "rendah"):
+        if level in zones:
+            log("03", f"{level:7s} {km2(zones[level]):6.1f} km²")
+    log("03", f"zones cover {zone_share:.0%} of the city and hold {inside}/{len(points)} "
+              f"({hit_share:.0%}) BPBD GPS flood points → lift {lift:.1f}× over chance")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
