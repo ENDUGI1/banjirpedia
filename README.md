@@ -1,5 +1,7 @@
 # Banjirpedia
 
+[![CI](https://github.com/ENDUGI1/banjirpedia/actions/workflows/ci.yml/badge.svg)](https://github.com/ENDUGI1/banjirpedia/actions/workflows/ci.yml)
+
 **Geospatial flood intelligence for East Kalimantan cities.** Multi-city by architecture, Samarinda-first by launch.
 
 An interactive map that answers the three questions a Samarinda resident asks when the rain starts: *where does it usually flood, how exposed is my area, and is it pouring upstream right now?*
@@ -25,6 +27,9 @@ Banjirpedia turns years of scattered disaster records and elevation data into a 
 - **Titik Banjir Historis** — 40 real flood events (2020–2026) at 124 locations, every one linked to its source: BPBD Kota Samarinda's official recaps (2023–2024, many with GPS coordinates) and cited news reports. Solid dots are BPBD coordinates; hollow rings stand for a whole kelurahan. Click any point for the kelurahan's history.
 - **Zona Rawan Genangan** — low ground near rivers computed from real terrain: HAND (Height Above Nearest Drainage) on the Copernicus 30 m DEM against OpenStreetMap rivers. Labelled as an estimate, not a forecast.
 - **Batas kelurahan** — the 59 real kelurahan boundaries from OpenStreetMap.
+- **Cek lokasi** — use GPS or tap the map: get the kelurahan, the estimated zone at that exact point, the kelurahan's flood record and the nearest recorded flood, plus a plain-language reading of what that does and doesn't mean. Computed in the browser; the location is never sent anywhere. Built for students looking for a kos and families looking at a house.
+- **Paling sering tercatat** — kelurahan ranked by recorded events, one click to the latest.
+- **Shareable links** — the selected event, checked location, time window and layers live in the URL (`?e=…&p=…&t=2023-01.2024-12&off=hazard`).
 - **Lini Masa** — a timeline of events per month over the monthly rainfall curve (Open-Meteo / ERA5). Drag the window or press *Putar* to sweep through the years; the points filter in real time.
 - **Hujan Saat Ini** — current weather per kelurahan from the BMKG forecast API, refreshed every 30 minutes, shown as an intensity badge and a subtle map tint.
 
@@ -144,6 +149,7 @@ pnpm install
 pnpm dev                      # http://localhost:4321  (live BMKG via a dev proxy)
 pnpm build                    # static output in apps/web/dist
 pnpm --filter web test        # unit tests (vitest)
+# CI also rebuilds events.geojson from the curated CSV and fails if they differ
 
 # Data pipeline (reproducible, isolated in pipeline/.venv)
 cd pipeline

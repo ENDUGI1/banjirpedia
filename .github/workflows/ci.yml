@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web — test, type-check, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version comes from "packageManager" in package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web test
+      - run: pnpm --filter web check
+      - run: pnpm --filter web build
+
+  data:
+    name: Data — curated events rebuild exactly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Step 02 only needs the light deps; it validates every curated row
+      # (known kelurahan, inside the city, has a source URL) and regenerates
+      # events.geojson from the committed boundaries.
+      - run: pip install "requests>=2.31" "shapely>=2.0"
+      - run: python pipeline/src/02_build_events.py
+      - name: Committed events.geojson matches the curated CSV
+        run: git diff --exit-code -- apps/web/public/data/samarinda/events.geojson
