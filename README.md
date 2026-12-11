@@ -22,9 +22,10 @@ Banjirpedia turns years of scattered disaster records and elevation data into a 
 
 ## What it does
 
-- **Titik Banjir Historis** — point layer of flood events (2020–now) from DIBI BNPB + curated local news, coloured by recency. Click any point for the kelurahan's full history.
-- **Zona Rawan Genangan** — a heuristic hazard layer (low elevation + distance to the Karang Mumus & Mahakam), rendered as translucent bands. Labelled honestly as an estimate, not an official forecast.
-- **Lini Masa** — a horizontal timeline with a monthly histogram behind it. Drag the window from 2020 → now and the points filter in real time; the histogram doubles as a picture of the rainy season.
+- **Titik Banjir Historis** — 40 real flood events (2020–2026) at 124 locations, every one linked to its source: BPBD Kota Samarinda's official recaps (2023–2024, many with GPS coordinates) and cited news reports. Solid dots are BPBD coordinates; hollow rings stand for a whole kelurahan. Click any point for the kelurahan's history.
+- **Zona Rawan Genangan** — low ground near rivers computed from real terrain: HAND (Height Above Nearest Drainage) on the Copernicus 30 m DEM against OpenStreetMap rivers. Labelled as an estimate, not a forecast.
+- **Batas kelurahan** — the 59 real kelurahan boundaries from OpenStreetMap.
+- **Lini Masa** — a timeline of events per month over the monthly rainfall curve (Open-Meteo / ERA5). Drag the window or press *Putar* to sweep through the years; the points filter in real time.
 - **Hujan Saat Ini** — current weather per kelurahan from the BMKG forecast API, refreshed every 30 minutes, shown as an intensity badge and a subtle map tint.
 
 Everything is mobile-first — most people open this on a phone, in the rain.
@@ -37,19 +38,23 @@ Static-first. Data is processed offline by a Python pipeline into static GeoJSON
 
 ```mermaid
 flowchart LR
-  subgraph Pipeline["Python pipeline (offline / CI)"]
-    DIBI[DIBI BNPB] --> C[clean & geocode]
-    News[Local news] --> C
-    DEM[DEMNAS DEM] --> H[hazard heuristic]
-    C --> EV[events.geojson]
-    H --> HZ[hazard.geojson]
+  subgraph Pipeline["Python pipeline (offline, pipeline/.venv)"]
+    BPBD[BPBD recap PDFs] --> X[01 extract rows] --> CUR[curated CSV<br/>every row sourced]
+    News[Cited news] --> CUR
+    OSM[OpenStreetMap] --> G[00 kelurahan + rivers]
+    CUR --> EV[02 events.geojson]
+    G --> EV
+    DEM[Copernicus DEM] --> H[03 HAND zones]
+    G --> H
+    OM[Open-Meteo ERA5] --> R[04 rainfall.json]
   end
 
   EV --> CDN[(Static CDN)]
-  HZ --> CDN
+  H --> CDN
+  R --> CDN
+  G --> CDN
   CDN --> Web[Astro + MapLibre]
   BMKG[BMKG API] --> Fn[Edge proxy<br/>cache 30m] --> Web
-  Web --> User((Warga Samarinda))
 ```
 
 ```
@@ -68,15 +73,18 @@ banjirpedia/
 │       │   ├── weather/          # BMKG normaliser (pure, shared with the edge fn) + client
 │       │   └── map/              # basemap theme rules, layer registry, actions, graticule
 │       └── pages/[city].astro
-├── pipeline/                     # Python — reproducible with `make all`
-│   ├── src/01_fetch_dibi.py      # pull historical events from DIBI BNPB
-│   ├── src/02_clean_events.py    # normalise → events.geojson (the "messy gov data" step)
-│   ├── src/03_hazard_zones.py    # DEMNAS + rivers → hazard.geojson
-│   └── data/seed/                # curated events (committed); raw is gitignored
+├── pipeline/                     # Python, own venv — reproducible with `make all`
+│   ├── src/00_fetch_osm.py       # 59 kelurahan boundaries + rivers (OpenStreetMap / Overpass)
+│   ├── src/01_extract_bpbd.py    # BPBD recap PDFs → flood rows, verbatim (evidence)
+│   ├── src/02_build_events.py    # curated CSV → events.geojson, validated + geocoded
+│   ├── src/03_hazard_zones.py    # HAND on Copernicus DEM → hazard.geojson, self-scored
+│   ├── src/04_rainfall.py        # Open-Meteo archive → rainfall.json
+│   ├── data/seed/                # samarinda_events.csv — hand-curated, one source URL per row
+│   └── data/extracted/           # bpbd_flood_rows.csv — what the PDFs actually say
 └── README.md
 ```
 
-**Stack:** Astro v5 · React islands (`client:only`) · MapLibre GL JS · OpenFreeMap dark basemap (no token) · TypeScript strict · Python 3.11+ (`shapely`, `rasterio`, `numpy`) · Vercel.
+**Stack:** Astro v5 · React islands (`client:only`) · MapLibre GL JS · OpenFreeMap dark basemap (no token) · TypeScript strict · Python 3.11+ (`shapely`, `rasterio`, `scipy`, `pdfplumber`) · Vercel. Every data source is free and open.
 
 A few decisions worth calling out:
 
@@ -93,14 +101,16 @@ A few decisions worth calling out:
 
 Being honest about the data is what makes this credible, not the opposite.
 
-- **DIBI BNPB** reports at kabupaten/kota granularity. Events without precise coordinates are geocoded to the **centroid of their kelurahan** and flagged `precision: "kelurahan"` — the UI says so on every point. A dot is never presented as a GPS fix when it isn't one.
-- **Curated seed.** The committed `events.geojson` is a hand-curated set drawn from DIBI + local reporting (Kaltim Post, Tribun Kaltim, Antara Kaltim). `01_fetch_dibi.py` attempts the live DIBI pull and merges it when reachable; the seed remains the authoritative, reproducible input.
-- **DEMNAS** is a ~8 m national DEM. The hazard layer is a **heuristic** (low elevation + proximity to the rivers), not a hydrological model. When no DEM is present the bands are proximity-only, labelled `method: "proximity_only"`. The legend reads: *"Estimasi zona rendah dekat sungai — bukan prediksi resmi."*
-- **BMKG** forecasts are per administrative area; the badge uses one central kelurahan as representative of the city core.
+> **Correction (December 2026).** Earlier versions of this repository shipped an *illustrative* event list: plausible kelurahan and seasons, but invented dates, depths and sources, wrongly described as curated from DIBI. It has been replaced entirely. Every event now on the map links to the document it came from.
+
+- **Coverage is uneven, on purpose visible.** 2023 and 2024 come from BPBD Kota Samarinda's official monthly recaps (`pipeline/data/extracted/bpbd_flood_rows.csv` holds the raw rows). Other years only contain major events reported in the news, and BPBD itself counted 23 flood events in 2025 alone. Sparse years mean *missing records*, not dry years.
+- **Placement precision is shown, not hidden.** 60 locations are BPBD GPS coordinates (solid dots); 64 are placed inside the named kelurahan because the source names nothing finer (hollow rings, with the kelurahan outlined on selection). Events whose location can't be pinned to a kelurahan — such as ANTARA's "12 kelurahan" in January 2020, or a June 2026 report quoting only residents — are left off rather than guessed.
+- **Source data has errors, and the pipeline says so.** Five BPBD coordinates from January 2024 are missing their minus sign; `02_build_events.py` fixes and logs them, rejects anything outside the city, and snaps points that land in boundary seams (within 150 m) to the nearest kelurahan.
+- **The hazard layer is a heuristic, and it is graded.** HAND on Copernicus GLO-30 (a *surface* model — roofs and canopy, partly removed with a minimum filter) against OSM rivers. The zones cover **34% of the city and contain 63% of BPBD's GPS flood points — 1.8× better than chance**, and far from perfect: much of the city's flooding is road ponding from blocked drains, which terrain cannot predict. Legend: *"estimasi, bukan prediksi resmi."*
+- **Rainfall is reanalysis, not a rain gauge.** Open-Meteo's archive (ERA5) is a ~25 km grid: right for "was it a wet week?", wrong for a street's exact millimetres.
+- **Boundaries** are OpenStreetMap's, simplified to ~16 m.
 
 No machine-learning flood prediction, by design — the record isn't dense enough to justify it.
-
----
 
 ## Multi-city design
 
@@ -135,20 +145,22 @@ pnpm dev                      # http://localhost:4321  (live BMKG via a dev prox
 pnpm build                    # static output in apps/web/dist
 pnpm --filter web test        # unit tests (vitest)
 
-# Data pipeline (reproducible)
+# Data pipeline (reproducible, isolated in pipeline/.venv)
 cd pipeline
-pip install -r requirements.txt
-make all                      # → apps/web/public/data/samarinda/{events,hazard}.geojson
+make install                  # creates .venv — never touches your global Python
+make all                      # → apps/web/public/data/samarinda/{events,hazard,kelurahan}.geojson + rainfall.json
+make bpbd                     # optional: re-extract BPBD PDF rows for curation
 ```
 
 ---
 
 ## Roadmap
 
-- **Balikpapan** — flip the stub live once its DIBI + slope data is processed.
+- **Balikpapan** — flip the stub live once BPBD Balikpapan records and slope data are processed.
 - **PetaBencana.id** — optional real-time community reports layer.
-- **DEMNAS refinement** — swap the proximity heuristic for true low-elevation masks from the GeoTIFF.
+- **More BPBD years** — add the 2020–2022 and 2025–2026 recaps as BPBD publishes them; only the curated CSV changes.
+- **Flow-routed HAND** — replace nearest-river distance with a D8 flow path for steeper kelurahan.
 
 ---
 
-<sub>Basemap © OpenFreeMap, OpenMapTiles, OpenStreetMap contributors. Flood records: DIBI BNPB and cited local reporting. Elevation: DEMNAS / Badan Informasi Geospasial. Weather: BMKG.</sub>
+<sub>Basemap © OpenFreeMap, OpenMapTiles, OpenStreetMap contributors. Boundaries & rivers © OpenStreetMap contributors (ODbL). Flood records: BPBD Kota Samarinda and the cited news outlets. Elevation: Copernicus GLO-30 DEM © DLR / Airbus, provided under COPERNICUS by the European Union and ESA. Rainfall: Open-Meteo (ERA5, CC BY 4.0). Weather: BMKG.</sub>
