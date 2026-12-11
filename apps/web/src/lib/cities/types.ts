@@ -21,7 +21,7 @@ export interface RiskProfile {
 }
 
 export interface DataSource {
-  /** e.g. "DIBI BNPB", "DEMNAS", "BMKG" */
+  /** e.g. "BPBD Kota Samarinda", "OpenStreetMap", "BMKG" */
   name: string;
   /** What we take from it, in plain Indonesian. */
   role: string;
@@ -51,6 +51,8 @@ export interface CityConfig {
   layers: {
     events?: string;
     hazard?: string;
+    kelurahan?: string;
+    rainfall?: string;
   };
 
   /** BMKG administrative area code (adm4/kotkab) used by the weather proxy. */

@@ -5,6 +5,8 @@ import "./Timeline.css";
 
 interface Props {
   bins: MonthBin[];
+  /** Monthly rainfall (mm), aligned to bins; null where unknown. */
+  rain: (number | null)[];
   minYm: number;
   maxYm: number;
   ready: boolean;
@@ -21,7 +23,7 @@ type Handle = "start" | "end";
  * Signature element. Drag positions live in refs and go straight to the DOM +
  * map filter — never through React state per frame — so scrubbing stays 60 fps.
  */
-export default function Timeline({ bins, minYm, maxYm, ready, onRange }: Props) {
+export default function Timeline({ bins, rain, minYm, maxYm, ready, onRange }: Props) {
   const n = maxYm - minYm + 1;
   const maxCount = useMemo(() => Math.max(1, ...bins.map((b) => b.count)), [bins]);
   const prefix = useMemo(() => {
@@ -188,6 +190,10 @@ export default function Timeline({ bins, minYm, maxYm, ready, onRange }: Props) 
           </span>{" "}
           kejadian dalam rentang
         </p>
+        <p className="tl-key">
+          <span className="tl-key-bar" aria-hidden="true" /> kejadian/bulan
+          <span className="tl-key-rain" aria-hidden="true" /> curah hujan
+        </p>
         <div className="tl-actions">
           <button className="btn-square tl-btn" onClick={togglePlay} aria-pressed={playing}>
             {playing ? (
@@ -219,6 +225,7 @@ export default function Timeline({ bins, minYm, maxYm, ready, onRange }: Props) 
               <line key={b.ym} x1={i + 0.5} x2={i + 0.5} y1={b.ym % 12 === 0 ? 88 : 95} y2={100} />
             ))}
           </g>
+          <RainArea rain={rain} />
           <Bars bins={bins} maxCount={maxCount} className="tl-bars-dim" />
           <Bars bins={bins} maxCount={maxCount} className="tl-bars-live" clip="url(#tl-window)" />
         </svg>
@@ -272,6 +279,26 @@ function Bars({ bins, maxCount, className, clip }: { bins: MonthBin[]; maxCount:
       )}
     </g>
   );
+}
+
+/** Stepped area of monthly rainfall, scaled to its own maximum, behind the bars. */
+function RainArea({ rain }: { rain: (number | null)[] }) {
+  const max = Math.max(1, ...rain.map((v) => v ?? 0));
+  let d = "";
+  let open = false;
+  rain.forEach((mm, i) => {
+    if (mm == null) {
+      if (open) d += ` L${i} 86 Z`;
+      open = false;
+      return;
+    }
+    const y = 86 - (mm / max) * 80;
+    d += open ? ` L${i} ${y.toFixed(2)}` : ` M${i} 86 L${i} ${y.toFixed(2)}`;
+    d += ` L${i + 1} ${y.toFixed(2)}`;
+    open = true;
+  });
+  if (open) d += ` L${rain.length} 86 Z`;
+  return <path className="tl-rain" d={d.trim()} />;
 }
 
 function clamp(v: number, lo: number, hi: number): number {

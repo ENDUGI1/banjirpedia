@@ -24,7 +24,7 @@
   --header-h: 52px;
   --gutter: 22px; /* chart margin around the map */
   --band: 5px; /* graduated border thickness */
-  --timeline-h: 108px;
+  --timeline-h: 122px;
   --inset: 14px; /* panel offset from the frame */
 
   --t-fast: 140ms;

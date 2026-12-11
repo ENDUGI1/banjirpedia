@@ -195,6 +195,24 @@
   flex-direction: row;
   gap: 14px;
 }
+.ct-keys-sep {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dotted var(--line);
+}
+.ct-mark {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-dim);
+  flex-shrink: 0;
+}
+.ct-mark.solid {
+  background: var(--text-dim);
+}
+.ct-mark.hollow {
+  background: transparent;
+}
 .ct-keys-note {
   font-size: 11px;
   color: var(--silt-dim);

@@ -4,6 +4,8 @@ import type { EventCollection } from "../events";
 import {
   eventLayers,
   hazardLayers,
+  kelurahanFilter,
+  kelurahanLayers,
   LAYER,
   LAYER_GROUPS,
   SOURCE,
@@ -15,19 +17,24 @@ import {
 
 export interface DataLayerInput {
   events: EventCollection;
-  /** null when the city has no hazard layer. */
+  /** null when the city has no such layer (or it failed to load). */
   hazard: GeoJSONSourceSpecification["data"] | null;
+  kelurahan: GeoJSONSourceSpecification["data"] | null;
   nowYm: number;
 }
 
 export const hasDataLayers = (map: MapLibreMap): boolean => Boolean(map.getSource(SOURCE.events));
 
-/** Adds sources + layers (hazard beneath events). Idempotent. */
+/** Adds sources + layers, bottom to top: hazard, kelurahan, events. Idempotent. */
 export function addDataLayers(map: MapLibreMap, input: DataLayerInput): void {
   if (hasDataLayers(map)) return;
   if (input.hazard) {
     map.addSource(SOURCE.hazard, { type: "geojson", data: input.hazard });
     for (const layer of hazardLayers()) map.addLayer(layer);
+  }
+  if (input.kelurahan) {
+    map.addSource(SOURCE.kelurahan, { type: "geojson", data: input.kelurahan });
+    for (const layer of kelurahanLayers()) map.addLayer(layer);
   }
   map.addSource(SOURCE.events, { type: "geojson", data: input.events });
   for (const layer of eventLayers(input.nowYm)) map.addLayer(layer);
@@ -44,6 +51,8 @@ export function setTimeWindow(map: MapLibreMap, startYm: number, endYm: number):
   for (const id of TIME_FILTERED) if (map.getLayer(id)) map.setFilter(id, filter);
 }
 
-export function highlightEvent(map: MapLibreMap, id: string | null): void {
+/** Ring the selected point and outline the kelurahan it belongs to. */
+export function highlightEvent(map: MapLibreMap, id: string | null, kelurahan: string | null): void {
   if (map.getLayer(LAYER.selected)) map.setFilter(LAYER.selected, selectedFilter(id));
+  if (map.getLayer(LAYER.kelurahanFocus)) map.setFilter(LAYER.kelurahanFocus, kelurahanFilter(kelurahan));
 }

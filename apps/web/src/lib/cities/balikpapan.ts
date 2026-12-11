@@ -29,14 +29,18 @@ export const balikpapan: CityConfig = {
 
   dataSources: [
     {
-      name: "DIBI BNPB",
-      role: "Riwayat kejadian banjir & longsor per kabupaten/kota",
-      url: "https://dibi.bnpb.go.id",
+      name: "BPBD Kota Balikpapan",
+      role: "Rekap kejadian banjir & longsor (belum diproses)",
     },
     {
-      name: "DEMNAS (BIG)",
+      name: "OpenStreetMap",
+      role: "Batas kelurahan dan alur sungai",
+      url: "https://www.openstreetmap.org/copyright",
+    },
+    {
+      name: "Copernicus DEM",
       role: "Elevasi & kemiringan lereng untuk heuristik risiko",
-      url: "https://tanahair.indonesia.go.id/demnas",
+      url: "https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model",
     },
     {
       name: "BMKG",

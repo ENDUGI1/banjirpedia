@@ -5,6 +5,7 @@ import type { CityConfig } from "../lib/cities/types";
 import { buildHistogram, monthIndexNow, summarizeEvents } from "../lib/events";
 import { highlightEvent, setGroupVisible, setTimeWindow } from "../lib/map/actions";
 import type { LayerGroup } from "../lib/map/layers";
+import { monthlyTotals } from "../lib/rainfall";
 import { INTENSITY_META } from "../lib/weather/meta";
 import { useDataLayers } from "../hooks/useDataLayers";
 import { useFloodData } from "../hooks/useFloodData";
@@ -26,7 +27,11 @@ export default function MapApp({ city }: { city: CityConfig }) {
   const data = useFloodData(city);
   const weather = useWeather(city.id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [visible, setVisible] = useState<Record<LayerGroup, boolean>>({ events: true, hazard: true });
+  const [visible, setVisible] = useState<Record<LayerGroup, boolean>>({
+    events: true,
+    hazard: true,
+    kelurahan: true,
+  });
 
   const ready = useDataLayers({ map, styleReady, data, nowYm, onSelect: setSelectedId });
 
@@ -34,6 +39,7 @@ export default function MapApp({ city }: { city: CityConfig }) {
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
   const summary = useMemo(() => summarizeEvents(data.events), [data.events]);
   const bins = useMemo(() => buildHistogram(data.events, MIN_YM, nowYm, nowYm), [data.events, nowYm]);
+  const rain = useMemo(() => monthlyTotals(data.rainfall, MIN_YM, nowYm), [data.rainfall, nowYm]);
 
   useEffect(() => {
     if (!map || !ready) return;
@@ -41,8 +47,8 @@ export default function MapApp({ city }: { city: CityConfig }) {
   }, [map, ready, visible]);
 
   useEffect(() => {
-    if (map && ready) highlightEvent(map, selectedId);
-  }, [map, ready, selectedId]);
+    if (map && ready) highlightEvent(map, selected?.id ?? null, selected?.kelurahan ?? null);
+  }, [map, ready, selected]);
 
   const applyRange = useCallback((s: number, e: number) => map && setTimeWindow(map, s, e), [map]);
   const toggle = useCallback((g: LayerGroup) => setVisible((v) => ({ ...v, [g]: !v[g] })), []);
@@ -63,20 +69,22 @@ export default function MapApp({ city }: { city: CityConfig }) {
         weather={weather}
         visible={visible}
         onToggle={toggle}
-        hasHazard={Boolean(city.layers.hazard)}
+        hasHazard={Boolean(data.hazard)}
+        hasKelurahan={Boolean(data.kelurahan)}
         degraded={degraded}
       />
       {selected && (
         <DetailPanel
           event={selected}
           allEvents={data.events}
+          rain={data.rainfall?.events[selected.event_id] ?? null}
           fromYear={FIRST_YEAR}
           toYear={Math.floor(nowYm / 12)}
           onClose={close}
           onSelect={setSelectedId}
         />
       )}
-      {bins.length > 0 && <Timeline bins={bins} minYm={MIN_YM} maxYm={nowYm} ready={ready} onRange={applyRange} />}
+      {bins.length > 0 && <Timeline bins={bins} rain={rain} minYm={MIN_YM} maxYm={nowYm} ready={ready} onRange={applyRange} />}
     </div>
   );
 }

@@ -20,6 +20,8 @@ export const samarinda: CityConfig = {
   layers: {
     events: "samarinda/events.geojson",
     hazard: "samarinda/hazard.geojson",
+    kelurahan: "samarinda/kelurahan.geojson",
+    rainfall: "samarinda/rainfall.json",
   },
 
   // BMKG adm4 (kelurahan) code — Samarinda Ulu / Teluk Lerong Ilir, central and
@@ -28,18 +30,32 @@ export const samarinda: CityConfig = {
 
   dataSources: [
     {
-      name: "DIBI BNPB",
-      role: "Riwayat kejadian banjir per kabupaten/kota sejak 2020",
-      url: "https://dibi.bnpb.go.id",
+      name: "BPBD Kota Samarinda",
+      role: "Rekap resmi kejadian banjir 2023–2024, sebagian lengkap dengan koordinat",
+      url: "https://bpbd.samarindakota.go.id",
     },
     {
-      name: "DEMNAS (BIG)",
-      role: "Model elevasi nasional ~8 m untuk heuristik zona rendah",
-      url: "https://tanahair.indonesia.go.id/demnas",
+      name: "Berita lokal",
+      role: "Kejadian besar 2020–2022 dan 2025–2026 (Kompas, ANTARA, Kaltimtoday, dll.)",
+    },
+    {
+      name: "OpenStreetMap",
+      role: "Batas 59 kelurahan dan alur Sungai Karang Mumus & Mahakam",
+      url: "https://www.openstreetmap.org/copyright",
+    },
+    {
+      name: "Copernicus DEM",
+      role: "Elevasi 30 m (ESA) untuk estimasi zona rendah dekat sungai",
+      url: "https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model",
+    },
+    {
+      name: "Open-Meteo",
+      role: "Riwayat curah hujan harian sejak 2020 (reanalisis ERA5)",
+      url: "https://open-meteo.com",
     },
     {
       name: "BMKG",
-      role: "Prakiraan cuaca per wilayah administrasi, diperbarui tiap 30 menit",
+      role: "Prakiraan cuaca kelurahan, diperbarui tiap 30 menit",
       url: "https://data.bmkg.go.id",
     },
   ],

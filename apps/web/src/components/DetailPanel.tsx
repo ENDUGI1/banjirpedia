@@ -1,11 +1,21 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { kelurahanHistory, recencyOf, RECENCY_META, type FloodEvent } from "../lib/events";
+import {
+  depthLabel,
+  KIND_LABEL,
+  kelurahanHistory,
+  recencyOf,
+  RECENCY_META,
+  type FloodEvent,
+} from "../lib/events";
 import { formatDateID } from "../lib/format";
+import type { EventRain } from "../lib/rainfall";
 import "./DetailPanel.css";
 
 interface Props {
   event: FloodEvent;
   allEvents: readonly FloodEvent[];
+  /** Rain (ERA5) on the day and the three days to it; null if unknown. */
+  rain: EventRain | null;
   fromYear: number;
   toYear: number;
   onClose: () => void;
@@ -15,7 +25,7 @@ interface Props {
 const RECENT_LIMIT = 5;
 
 /** One flood record, then the kelurahan's whole history behind it. */
-export default function DetailPanel({ event, allEvents, fromYear, toYear, onClose, onSelect }: Props) {
+export default function DetailPanel({ event, allEvents, rain, fromYear, toYear, onClose, onSelect }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const history = useMemo(
     () => kelurahanHistory(allEvents, event.kelurahan, fromYear, toYear),
@@ -49,15 +59,26 @@ export default function DetailPanel({ event, allEvents, fromYear, toYear, onClos
 
       <dl className="dt-rows">
         <Row term="Tanggal">{formatDateID(event.date)}</Row>
-        <Row term="Kedalaman">
-          {event.depth_cm != null ? <span className="num">{event.depth_cm} cm</span> : <em>tidak tercatat</em>}
+        <Row term="Jenis">{KIND_LABEL[event.kind]}</Row>
+        {event.place && <Row term="Lokasi">{event.place}</Row>}
+        <Row term="Tinggi air">
+          {depthLabel(event) ? <span className="num">{depthLabel(event)}</span> : <em>tidak tercatat</em>}
         </Row>
+        {event.affected && <Row term="Terdampak">{event.affected}</Row>}
+        {event.event_total && <Row term="Total kejadian">{event.event_total}</Row>}
+        {rain && (
+          <Row term="Hujan">
+            <span className="num">
+              {rain.day_mm} mm · {rain.three_day_mm} mm/3 hari
+            </span>
+          </Row>
+        )}
         <Row term="Umur data">
           <span className="dt-recency" style={{ ["--accent" as string]: recency.color }}>
             {recency.label}
           </span>
         </Row>
-        <Row term="Presisi">centroid kelurahan</Row>
+        <Row term="Presisi">{event.precision === "titik" ? "koordinat BPBD" : "area kelurahan"}</Row>
         <Row term="Sumber">
           {event.source_url ? (
             <a href={event.source_url} target="_blank" rel="noopener noreferrer">
@@ -106,7 +127,7 @@ export default function DetailPanel({ event, allEvents, fromYear, toYear, onClos
               >
                 <span>{formatDateID(e.date)}</span>
                 <span className="dt-leader" aria-hidden="true" />
-                <span className="num">{e.depth_cm != null ? `${e.depth_cm} cm` : "–"}</span>
+                <span className="num">{depthLabel(e) ?? "–"}</span>
               </button>
             </li>
           ))}
@@ -114,7 +135,10 @@ export default function DetailPanel({ event, allEvents, fromYear, toYear, onClos
       </section>
 
       <p className="dt-foot">
-        Titik di peta adalah centroid kelurahan, bukan koordinat GPS lokasi genangan.
+        {event.precision === "titik"
+          ? "Titik ini koordinat yang dicatat BPBD Kota Samarinda."
+          : `Sumber hanya menyebut kelurahan, jadi titik ini mewakili seluruh ${event.kelurahan} (garis putih), bukan lokasi genangan persisnya.`}
+        {rain && " Curah hujan dari reanalisis ERA5 (~25 km), bukan alat ukur di lokasi."}
       </p>
     </aside>
   );

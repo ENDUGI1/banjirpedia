@@ -1,19 +1,44 @@
-/** Flood-event domain: the record shape, recency classification, histogram. */
+/**
+ * Flood-event domain. One *event* (a dated incident, `event_id`) can have several
+ * *locations* (map points). Counts that describe history count events; the map
+ * draws locations.
+ */
 import { PALETTE } from "./theme";
 
+export type EventKind = "banjir" | "genangan";
+/** "titik": BPBD GPS coordinate. "kelurahan": placed within the named kelurahan. */
+export type Precision = "titik" | "kelurahan";
+
 export interface FloodEvent {
-  id: string;
+  id: string; // location id
+  event_id: string;
   date: string; // ISO yyyy-mm-dd
   year: number;
   month: number; // 1-12
-  ym: number; // year*12 + (month-1), the pipeline's monotonic month index
+  ym: number; // year*12 + (month-1)
+  kind: EventKind;
   kelurahan: string;
   kecamatan: string;
-  depth_cm: number | null;
-  precision: "kelurahan" | "point";
+  precision: Precision;
+  place: string | null;
+  depth_min_cm: number | null;
+  depth_max_cm: number | null;
+  affected: string | null;
+  event_total: string | null;
   source: string;
-  source_url: string | null;
+  source_url: string;
   note: string | null;
+}
+
+export interface EventFeature {
+  type: "Feature";
+  geometry: { type: "Point"; coordinates: [number, number] };
+  properties: FloodEvent;
+}
+
+export interface EventCollection {
+  type: "FeatureCollection";
+  features: EventFeature[];
 }
 
 export type Recency = "awas" | "siaga" | "lama";
@@ -28,6 +53,11 @@ export const RECENCY_META: Record<Recency, { label: string; color: string }> = {
 };
 
 export const RECENCY_ORDER: readonly Recency[] = ["awas", "siaga", "lama"];
+
+export const KIND_LABEL: Record<EventKind, string> = {
+  banjir: "Banjir permukiman",
+  genangan: "Genangan jalan",
+};
 
 export function toMonthIndex(year: number, month1to12: number): number {
   return year * 12 + (month1to12 - 1);
@@ -44,51 +74,70 @@ export function recencyOf(ym: number, nowYm = monthIndexNow()): Recency {
   return "lama";
 }
 
+/** "30–60 cm", "hingga 170 cm", "40 cm", or null when no height was recorded. */
+export function depthLabel(e: Pick<FloodEvent, "depth_min_cm" | "depth_max_cm">): string | null {
+  const { depth_min_cm: lo, depth_max_cm: hi } = e;
+  if (lo == null && hi == null) return null;
+  if (lo == null) return `hingga ${hi} cm`;
+  if (hi == null || hi === lo) return `${lo} cm`;
+  return `${lo}–${hi} cm`;
+}
+
 export interface MonthBin {
   ym: number;
+  /** Distinct events that month, not map points. */
   count: number;
-  /** Recency of the bin itself, so bars can share the map's colour language. */
   recency: Recency;
 }
 
-/** One bin per month in [minYm, maxYm], counts filled from events. */
+/** One bin per month in [minYm, maxYm], counting distinct events. */
 export function buildHistogram(
   events: readonly FloodEvent[],
   minYm: number,
   maxYm: number,
   nowYm = monthIndexNow(),
 ): MonthBin[] {
-  const counts = new Map<number, number>();
-  for (const e of events) counts.set(e.ym, (counts.get(e.ym) ?? 0) + 1);
+  const perMonth = new Map<number, Set<string>>();
+  for (const e of events) {
+    const ids = perMonth.get(e.ym) ?? new Set<string>();
+    ids.add(e.event_id);
+    perMonth.set(e.ym, ids);
+  }
   const bins: MonthBin[] = [];
   for (let ym = minYm; ym <= maxYm; ym++) {
-    bins.push({ ym, count: counts.get(ym) ?? 0, recency: recencyOf(ym, nowYm) });
+    bins.push({ ym, count: perMonth.get(ym)?.size ?? 0, recency: recencyOf(ym, nowYm) });
   }
   return bins;
 }
 
 export interface KelurahanHistory {
-  events: FloodEvent[]; // newest first
+  /** One location per event in this kelurahan, newest first. */
+  events: FloodEvent[];
   perYear: { year: number; count: number }[];
   deepestCm: number | null;
   latest: FloodEvent | null;
 }
 
-/** Everything recorded for one kelurahan, summarised for the detail panel. */
+/** Every recorded event in one kelurahan, summarised for the detail panel. */
 export function kelurahanHistory(
   all: readonly FloodEvent[],
   kelurahan: string,
   fromYear: number,
   toYear: number,
 ): KelurahanHistory {
-  const events = all
-    .filter((e) => e.kelurahan === kelurahan)
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const byEvent = new Map<string, FloodEvent>();
+  for (const e of all) {
+    if (e.kelurahan !== kelurahan) continue;
+    const seen = byEvent.get(e.event_id);
+    // Keep the deepest location of an event as its representative.
+    if (!seen || (e.depth_max_cm ?? -1) > (seen.depth_max_cm ?? -1)) byEvent.set(e.event_id, e);
+  }
+  const events = [...byEvent.values()].sort((a, b) => b.date.localeCompare(a.date));
   const perYear = [];
   for (let y = fromYear; y <= toYear; y++) {
     perYear.push({ year: y, count: events.filter((e) => e.year === y).length });
   }
-  const depths = events.map((e) => e.depth_cm).filter((d): d is number => d != null);
+  const depths = events.map((e) => e.depth_max_cm).filter((d): d is number => d != null);
   return {
     events,
     perYear,
@@ -97,29 +146,20 @@ export function kelurahanHistory(
   };
 }
 
-export interface EventFeature {
-  type: "Feature";
-  geometry: { type: "Point"; coordinates: [number, number] };
-  properties: FloodEvent;
-}
-
-export interface EventCollection {
-  type: "FeatureCollection";
-  features: EventFeature[];
-}
-
 export interface EventSummary {
-  count: number;
+  events: number;
+  locations: number;
   kelurahan: number;
   fromYear: number | null;
   toYear: number | null;
 }
 
 export function summarizeEvents(events: readonly FloodEvent[]): EventSummary {
-  if (events.length === 0) return { count: 0, kelurahan: 0, fromYear: null, toYear: null };
+  if (events.length === 0) return { events: 0, locations: 0, kelurahan: 0, fromYear: null, toYear: null };
   const years = events.map((e) => e.year);
   return {
-    count: events.length,
+    events: new Set(events.map((e) => e.event_id)).size,
+    locations: events.length,
     kelurahan: new Set(events.map((e) => e.kelurahan)).size,
     fromYear: Math.min(...years),
     toYear: Math.max(...years),

@@ -73,6 +73,33 @@
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
+.tl-rain {
+  fill: rgba(156, 138, 102, 0.1);
+  stroke: rgba(156, 138, 102, 0.45);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.tl-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--silt-dim);
+}
+.tl-key-bar,
+.tl-key-rain {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+}
+.tl-key-bar {
+  background: var(--siaga);
+}
+.tl-key-rain {
+  margin-left: 6px;
+  background: rgba(156, 138, 102, 0.25);
+  border-top: 1px solid var(--silt);
+}
 .tl-bars-dim {
   opacity: 0.18;
 }
@@ -154,7 +181,8 @@
     column-gap: 10px;
   }
   .tl-meta > .label,
-  .tl-count {
+  .tl-count,
+  .tl-key {
     display: none;
   }
   .tl-readout {

@@ -14,6 +14,7 @@ interface Props {
   visible: Record<LayerGroup, boolean>;
   onToggle: (group: LayerGroup) => void;
   hasHazard: boolean;
+  hasKelurahan: boolean;
   degraded: boolean;
 }
 
@@ -21,7 +22,16 @@ const startsOpen = () =>
   typeof window === "undefined" || !window.matchMedia("(max-width: 720px)").matches;
 
 /** The chart's title block: what this map is, what's on it, and where it came from. */
-export default function Cartouche({ city, summary, weather, visible, onToggle, hasHazard, degraded }: Props) {
+export default function Cartouche({
+  city,
+  summary,
+  weather,
+  visible,
+  onToggle,
+  hasHazard,
+  hasKelurahan,
+  degraded,
+}: Props) {
   const [open, setOpen] = useState(startsOpen);
   const bodyId = useId();
   const profile = riskProfileOf(city);
@@ -53,7 +63,7 @@ export default function Cartouche({ city, summary, weather, visible, onToggle, h
       </p>
 
       <dl className="ct-stats">
-        <Stat value={summary.count} unit="kejadian tercatat" />
+        <Stat value={summary.events} unit="kejadian tercatat" />
         <Stat value={summary.kelurahan} unit="kelurahan terdampak" />
         <Stat value={summary.fromYear ?? "–"} unit="data sejak" />
       </dl>
@@ -72,7 +82,15 @@ export default function Cartouche({ city, summary, weather, visible, onToggle, h
                   {RECENCY_META[r].label}
                 </li>
               ))}
-              <li className="ct-keys-note">Ukuran titik = kedalaman tercatat</li>
+              <li className="ct-keys-sep">
+                <span className="ct-mark solid" aria-hidden="true" />
+                koordinat BPBD
+              </li>
+              <li>
+                <span className="ct-mark hollow" aria-hidden="true" />
+                area kelurahan (perkiraan)
+              </li>
+              <li className="ct-keys-note">Ukuran titik = tinggi air maksimum</li>
             </ul>
           </LegendToggle>
 
@@ -90,13 +108,22 @@ export default function Cartouche({ city, summary, weather, visible, onToggle, h
                   </li>
                 ))}
               </ul>
-              <p className="ct-caveat">Estimasi zona rendah dekat sungai {city.rivers.join(" & ")} — bukan prediksi resmi.</p>
+              <p className="ct-caveat">
+                Tanah rendah dekat sungai {city.rivers.join(" & ")} menurut elevasi Copernicus (HAND) — estimasi,
+                bukan prediksi resmi.
+              </p>
+            </LegendToggle>
+          )}
+
+          {hasKelurahan && (
+            <LegendToggle checked={visible.kelurahan} onChange={() => onToggle("kelurahan")} label="Batas kelurahan">
+              <p className="ct-caveat">59 kelurahan dari OpenStreetMap.</p>
             </LegendToggle>
           )}
         </fieldset>
 
         <p className="ct-sources">
-          Sumber: {city.dataSources.map((s) => s.name).join(" · ")} · OpenStreetMap
+          Sumber: {city.dataSources.map((s) => s.name).join(" · ")}
         </p>
         {degraded && (
           <p className="ct-degraded" role="status">

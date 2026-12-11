@@ -94,9 +94,15 @@ export default function AboutPanel({ cityName, sources }: Props) {
             <section className="about-sec">
               <h3 className="about-h3 label">Batas data</h3>
               <p className="about-note">
-                Titik banjir dipetakan ke <strong>centroid kelurahan</strong>, bukan koordinat GPS.
-                Zona rawan adalah <strong>estimasi heuristik</strong> (elevasi rendah + jarak sungai),
-                bukan model hidrologi atau prediksi resmi. Ini catatan sejarah yang jujur, bukan ramalan.
+                Kejadian 2023–2024 berasal dari <strong>rekap resmi BPBD Kota Samarinda</strong>; tahun lain
+                hanya memuat kejadian besar yang diberitakan, jadi peta ini <strong>tidak lengkap</strong>.
+                Titik padat adalah koordinat BPBD; titik berongga hanya mewakili kelurahan. Kejadian tanpa
+                lokasi yang jelas tidak dipetakan.
+              </p>
+              <p className="about-note">
+                Zona rawan adalah <strong>estimasi tanah rendah dekat sungai</strong> dari elevasi Copernicus
+                (HAND), bukan model hidrologi atau prediksi resmi. Genangan akibat drainase tersumbat sering
+                terjadi di luar zona ini.
               </p>
             </section>
 

@@ -21,9 +21,9 @@ export function useDataLayers({ map, styleReady, data, nowYm, onSelect }: Option
 
   useEffect(() => {
     if (!map || !styleReady || !data.settled || !data.collection) return;
-    addDataLayers(map, { events: data.collection, hazard: data.hazard, nowYm });
+    addDataLayers(map, { events: data.collection, hazard: data.hazard, kelurahan: data.kelurahan, nowYm });
     setReady(true);
-  }, [map, styleReady, data.settled, data.collection, data.hazard, nowYm]);
+  }, [map, styleReady, data.settled, data.collection, data.hazard, data.kelurahan, nowYm]);
 
   useEffect(() => {
     if (!map) {
